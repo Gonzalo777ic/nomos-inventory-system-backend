@@ -4,11 +4,11 @@ import com.valeerp.inventory.service.model.Alert;
 import com.valeerp.inventory.service.model.AlertStatus;
 import com.valeerp.inventory.service.model.AlertType;
 import com.valeerp.inventory.service.model.InventoryItem;
-import com.valeerp.inventory.service.model.Product;
+import com.valeerp.catalog.model.Product;
 import com.valeerp.inventory.service.model.dto.StockAlertDTO;
 import com.valeerp.inventory.service.repository.AlertRepository;
 import com.valeerp.inventory.service.repository.InventoryItemRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
+import com.valeerp.catalog.repository.ProductRepository;
 import com.valeerp.inventory.stock.StockAlertDtos.AlertResponse;
 import com.valeerp.inventory.stock.StockAlertDtos.EvaluationSummary;
 import com.valeerp.inventory.stock.StockAlertDtos.ExpirySnapshot;
@@ -40,12 +40,15 @@ public class StockAlertService {
     private final AlertRepository alertRepository;
     private final StockQuantityPolicy quantityPolicy;
     private final Clock clock;
+    private final StockNotifications notifications;
 
     public StockAlertService(ProductRepository productRepository,
                              InventoryItemRepository itemRepository,
                              AlertRepository alertRepository,
                              StockQuantityPolicy quantityPolicy,
-                             Clock clock) {
+                             Clock clock,
+                             StockNotifications notifications) {
+        this.notifications = notifications;
         this.productRepository = productRepository;
         this.itemRepository = itemRepository;
         this.alertRepository = alertRepository;
@@ -134,7 +137,9 @@ public class StockAlertService {
         int openedExpiry = 0;
         int resolved = 0;
 
-        for (LowStockSnapshot snapshot : calculateLowStock()) {
+        List<LowStockSnapshot> lowStock = calculateLowStock();
+        notifications.lowStock(lowStock);
+        for (LowStockSnapshot snapshot : lowStock) {
             Product product = productRepository.findById(snapshot.productId()).orElseThrow();
             AlertType type = "CRITICAL".equals(snapshot.level())
                     ? AlertType.CRITICAL_STOCK
@@ -153,7 +158,9 @@ public class StockAlertService {
             }
         }
 
-        for (ExpirySnapshot snapshot : calculateExpiryAlerts()) {
+        List<ExpirySnapshot> expiring = calculateExpiryAlerts();
+        notifications.expiringLots(expiring);
+        for (ExpirySnapshot snapshot : expiring) {
             InventoryItem item = itemRepository.findById(snapshot.inventoryItemId()).orElseThrow();
             AlertType type = "EXPIRED".equals(snapshot.level()) ? AlertType.EXPIRED : AlertType.NEAR_EXPIRATION;
             if (!alertRepository.existsByInventoryItemIdAndTypeAndStatus(item.getId(), type, AlertStatus.ACTIVE)) {

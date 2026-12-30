@@ -1,5 +1,7 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,6 +35,7 @@ public class SupplierAccountController {
         return new SupplierLink(null, authentication.getName(), supplierId);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_SUPPLIER_ACCOUNT_WRITE)
     @PutMapping
     public SupplierAccount link(@RequestBody SupplierLink link) {
         return supplierAccountService.link(link.userId(), link.username(), link.supplierId());

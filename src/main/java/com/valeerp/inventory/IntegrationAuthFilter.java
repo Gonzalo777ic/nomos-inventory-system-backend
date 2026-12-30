@@ -1,11 +1,12 @@
 package com.valeerp.inventory;
 
+import com.valeerp.kernel.error.ErrorCode;
+import com.valeerp.kernel.error.ProblemWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -19,8 +20,10 @@ import java.util.List;
 public class IntegrationAuthFilter extends OncePerRequestFilter {
 
     private final String expectedToken;
+    private final ProblemWriter problems;
 
-    public IntegrationAuthFilter(@Value("${valeerp.integration.token}") String expectedToken) {
+    public IntegrationAuthFilter(@Value("${valeerp.integration.token}") String expectedToken, ProblemWriter problems) {
+        this.problems = problems;
         this.expectedToken = expectedToken;
     }
 
@@ -42,6 +45,6 @@ public class IntegrationAuthFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        response.setStatus(HttpStatus.UNAUTHORIZED.value());
+        problems.write(request, response, ErrorCode.UNAUTHENTICATED, "Token de integración inválido");
     }
 }

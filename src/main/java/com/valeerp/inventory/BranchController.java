@@ -1,6 +1,10 @@
 package com.valeerp.inventory;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
+import com.valeerp.inventory.BranchDtos.AssignBranchRequest;
 import com.valeerp.inventory.BranchDtos.BranchResponse;
+import com.valeerp.inventory.WarehouseDtos.WarehouseResponse;
 import com.valeerp.inventory.BranchDtos.CreateBranchRequest;
 import com.valeerp.inventory.BranchDtos.UpdateBranchRequest;
 import jakarta.validation.Valid;
@@ -41,6 +45,7 @@ public class BranchController {
         return branchService.get(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_BRANCH_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -48,12 +53,35 @@ public class BranchController {
         return branchService.create(request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_BRANCH_WRITE)
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public BranchResponse update(@PathVariable Long id, @Valid @RequestBody UpdateBranchRequest request) {
         return branchService.update(id, request);
     }
 
+    @GetMapping("/warehouses")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public List<WarehouseResponse> warehouses(@RequestParam Long companyId) {
+        return branchService.warehouses(companyId);
+    }
+
+    @RequiresPermission(WritePermission.INVENTORY_WAREHOUSE_WRITE)
+    @PutMapping("/warehouses/{warehouseId}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public WarehouseResponse assignWarehouse(@PathVariable Long warehouseId, @RequestBody AssignBranchRequest request) {
+        return branchService.assignWarehouse(warehouseId, request.branchId());
+    }
+
+    @RequiresPermission(WritePermission.INVENTORY_BRANCH_UNLINK)
+    @PostMapping("/{id}/retire")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public void retireBranch(@PathVariable Long id) {
+        branchService.retire(id);
+    }
+
+    @RequiresPermission(WritePermission.INVENTORY_BRANCH_UNLINK)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")

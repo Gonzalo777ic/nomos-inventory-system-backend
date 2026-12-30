@@ -1,9 +1,9 @@
 package com.valeerp.inventory;
 
 import com.valeerp.inventory.service.model.InventoryItem;
-import com.valeerp.inventory.service.model.Product;
+import com.valeerp.catalog.model.Product;
 import com.valeerp.inventory.service.repository.InventoryItemRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
+import com.valeerp.catalog.repository.ProductRepository;
 import com.valeerp.inventory.service.repository.WarehouseRepository;
 import com.valeerp.inventory.StockDtos.OpenQuantRequest;
 import com.valeerp.inventory.StockDtos.QuantResponse;

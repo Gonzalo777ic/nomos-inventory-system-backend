@@ -42,7 +42,8 @@ public class MrpSummaryService {
                 moCancelled++;
             }
         }
-        return new Summary(bomActive, bomRetired, moDraft, moOpen, moDone, moCancelled, 0);
+        int scrapEntries = (int) orderRepository.countMaterialEntries(MoMaterialEntryKind.SCRAP);
+        return new Summary(bomActive, bomRetired, moDraft, moOpen, moDone, moCancelled, scrapEntries);
     }
 
     public record Summary(

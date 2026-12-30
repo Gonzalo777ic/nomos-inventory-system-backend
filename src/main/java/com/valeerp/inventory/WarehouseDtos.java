@@ -1,5 +1,6 @@
 package com.valeerp.inventory;
 
+import java.time.Instant;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -15,8 +16,8 @@ public final class WarehouseDtos {
             String code,
             String name,
             String locationAddress,
-            boolean main
-    ) {
+            boolean main,
+            Instant createdAt, String createdBy, Instant updatedAt, String updatedBy) {
     }
 
     public record CreateWarehouseRequest(

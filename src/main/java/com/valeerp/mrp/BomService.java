@@ -1,6 +1,6 @@
 package com.valeerp.mrp;
 
-import com.valeerp.inventory.service.repository.ProductRepository;
+import com.valeerp.catalog.repository.ProductRepository;
 import com.valeerp.kernel.Actors;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.mrp.BillOfMaterials.TheoreticalNeed;
@@ -72,21 +72,21 @@ public class BomService {
             }
             bom.addComponent(line.componentProductId(), line.quantityPer(), line.childBomId(), line.notes());
         }
-        return toResponse(bomRepository.save(bom));
+        return toResponse(bomRepository.saveAndFlush(bom));
     }
 
     @Transactional
     public Response activate(Long id) {
         BillOfMaterials bom = requireWithLines(id);
         bom.activate();
-        return toResponse(bomRepository.save(bom));
+        return toResponse(bomRepository.saveAndFlush(bom));
     }
 
     @Transactional
     public Response archive(Long id) {
         BillOfMaterials bom = requireWithLines(id);
         bom.archive();
-        return toResponse(bomRepository.save(bom));
+        return toResponse(bomRepository.saveAndFlush(bom));
     }
 
     @Transactional
@@ -186,7 +186,8 @@ public class BomService {
                 bom.getOutputQuantity(),
                 bom.getStatus(),
                 bom.getNotes(),
-                lines
+                lines,
+                bom.getCreatedAt(), bom.getCreatedBy(), bom.getUpdatedAt(), bom.getUpdatedBy()
         );
     }
 }

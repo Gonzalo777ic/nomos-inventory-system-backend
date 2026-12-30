@@ -1,15 +1,19 @@
 package com.valeerp.procurement;
 
-import com.valeerp.inventory.service.model.Product;
-import com.valeerp.inventory.service.model.PurchaseOrder;
-import com.valeerp.inventory.service.model.PurchaseOrderDetail;
-import com.valeerp.inventory.service.model.Supplier;
-import com.valeerp.inventory.service.model.Warehouse;
-import com.valeerp.inventory.service.repository.InventoryMovementRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
-import com.valeerp.inventory.service.repository.PurchaseOrderRepository;
-import com.valeerp.inventory.service.repository.SupplierRepository;
-import com.valeerp.inventory.service.repository.WarehouseRepository;
+import com.valeerp.procurement.model.OrderStatus;
+import com.valeerp.procurement.model.PurchaseOrderSubtype;
+import com.valeerp.procurement.model.PurchaseOrderType;
+import com.valeerp.procurement.model.PurchaseReceptionMethod;
+import com.valeerp.catalog.model.Product;
+import com.valeerp.procurement.model.PurchaseOrder;
+import com.valeerp.procurement.model.PurchaseOrderDetail;
+import com.valeerp.procurement.model.Supplier;
+import com.valeerp.integration.InventoryLookupPort;
+import com.valeerp.integration.InventoryLookupPort.WarehouseRef;
+import com.valeerp.integration.PurchaseLedgerPort;
+import com.valeerp.catalog.repository.ProductRepository;
+import com.valeerp.procurement.repository.PurchaseOrderRepository;
+import com.valeerp.procurement.repository.SupplierRepository;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.procurement.PurchaseOrderDtos.CreatePurchaseOrderRequest;
 import com.valeerp.procurement.PurchaseOrderDtos.HeaderRequest;
@@ -19,7 +23,12 @@ import com.valeerp.procurement.PurchaseOrderDtos.PurchaseOrderResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -28,35 +37,38 @@ public class PurchaseOrderService {
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final SupplierRepository supplierRepository;
     private final ProductRepository productRepository;
-    private final WarehouseRepository warehouseRepository;
-    private final ProcurementProperties procurementProperties;
+    private final InventoryLookupPort warehouses;
+    private final PurchaseApprovalService approvalService;
+    private final Clock clock;
     private final PurchaseReceiptService purchaseReceiptService;
     private final BusinessUnitService businessUnitService;
     private final PurchaseCatalogService purchaseCatalogService;
-    private final InventoryMovementRepository inventoryMovementRepository;
+    private final PurchaseLedgerPort ledger;
     private final VendorBillRepository vendorBillRepository;
 
     public PurchaseOrderService(
             PurchaseOrderRepository purchaseOrderRepository,
             SupplierRepository supplierRepository,
             ProductRepository productRepository,
-            WarehouseRepository warehouseRepository,
-            ProcurementProperties procurementProperties,
+            InventoryLookupPort warehouses,
+            PurchaseApprovalService approvalService,
+            Clock clock,
             PurchaseReceiptService purchaseReceiptService,
             BusinessUnitService businessUnitService,
             PurchaseCatalogService purchaseCatalogService,
-            InventoryMovementRepository inventoryMovementRepository,
+            PurchaseLedgerPort ledger,
             VendorBillRepository vendorBillRepository
     ) {
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.supplierRepository = supplierRepository;
         this.productRepository = productRepository;
-        this.warehouseRepository = warehouseRepository;
-        this.procurementProperties = procurementProperties;
+        this.warehouses = warehouses;
+        this.approvalService = approvalService;
+        this.clock = clock;
         this.purchaseReceiptService = purchaseReceiptService;
         this.businessUnitService = businessUnitService;
         this.purchaseCatalogService = purchaseCatalogService;
-        this.inventoryMovementRepository = inventoryMovementRepository;
+        this.ledger = ledger;
         this.vendorBillRepository = vendorBillRepository;
     }
 
@@ -83,23 +95,76 @@ public class PurchaseOrderService {
         PurchaseOrder order = requireOrder(id);
         HeaderRequest header = request.header();
         Supplier supplier = requireSupplier(header.supplierId());
-        order.setSupplier(supplier);
-        order.setOrderDate(header.orderDate());
-        order.setDeliveryDate(header.deliveryDate());
+        order.reschedule(supplier, header.orderDate(), header.deliveryDate());
         applyHeader(order, supplier, header);
         order.replaceDetails(lines(order, request.lines(), header.orderDate()));
         return toResponse(purchaseOrderRepository.save(order));
     }
 
-    @Transactional public PurchaseOrderResponse submit(Long id) { PurchaseOrder order = requireOrder(id); order.submit(procurementProperties.approvalThreshold()); return toResponse(purchaseOrderRepository.save(order)); }
-    @Transactional public PurchaseOrderResponse approve(Long id) { PurchaseOrder order = requireOrder(id); order.approve(); return toResponse(purchaseOrderRepository.save(order)); }
-    @Transactional public PurchaseOrderResponse rejectApproval(Long id) { PurchaseOrder order = requireOrder(id); order.rejectApproval(); return toResponse(purchaseOrderRepository.save(order)); }
+    @Transactional public PurchaseOrderResponse submit(Long id) { PurchaseOrder order = requireOrder(id); approvalService.submit(order); return toResponse(purchaseOrderRepository.save(order)); }
+    @Transactional public PurchaseOrderResponse approve(Long id) { PurchaseOrder order = requireOrder(id); approvalService.decide(order, PurchaseApprovalDecision.Outcome.APPROVED); return toResponse(purchaseOrderRepository.save(order)); }
+    @Transactional public PurchaseOrderResponse rejectApproval(Long id) { PurchaseOrder order = requireOrder(id); approvalService.decide(order, PurchaseApprovalDecision.Outcome.REJECTED); return toResponse(purchaseOrderRepository.save(order)); }
+
+    @Transactional
+    public PurchaseOrderResponse duplicate(Long id) {
+        return copyAsDraft(requireOrder(id));
+    }
+
+    @Transactional
+    public PurchaseOrderResponse repeatLastPurchase(Long supplierId) {
+        requireSupplier(supplierId);
+        PurchaseOrder last = purchaseOrderRepository.findBySupplierId(supplierId).stream()
+                .filter(order -> ProcurementScopes.isCommitted(order.getStatus()))
+                .max(Comparator.comparing(PurchaseOrder::getOrderDate).thenComparing(PurchaseOrder::getId))
+                .orElseThrow(() -> new DomainException("El proveedor no tiene compras anteriores"));
+        return copyAsDraft(last);
+    }
+
+    private PurchaseOrderResponse copyAsDraft(PurchaseOrder source) {
+        // Misma zona que usa @PastOrPresent sobre orderDate.
+        LocalDate today = LocalDate.now(clock.withZone(ZoneId.systemDefault()));
+        long leadDays = Math.max(0, ChronoUnit.DAYS.between(source.getOrderDate(), source.getDeliveryDate()));
+        Supplier supplier = requireSupplier(source.getSupplier().getId());
+        PurchaseOrder copy = PurchaseOrder.draft(supplier, today, today.plusDays(leadDays));
+        copy.describeHeader(source.getLegalEntityId(), source.getOrderType(), source.getOrderSubtype(),
+                source.getBusinessUnitId(), source.getReceiptWarehouseId(), source.getReceptionMethod(),
+                source.getReceiptConditionId(), source.getVoucherTypeId(), source.getPaymentTermId(),
+                source.getTaxRateId(), source.getContact(), source.getPhone(), source.getDeliveryTimeLabel(),
+                source.getLanguage(), null, source.getEconomicConditions(), source.getSupplierAddress(),
+                source.getReceiptAddress(), source.getObservations());
+        List<PurchaseOrderDetail> details = new ArrayList<>();
+        for (PurchaseOrderDetail line : source.activeDetails()) {
+            LocalDate promised = null;
+            if (line.getLeadTimeDays() != null) {
+                promised = today.plusDays(line.getLeadTimeDays());
+            } else if (line.getPromisedDeliveryDate() != null) {
+                long offset = ChronoUnit.DAYS.between(source.getOrderDate(), line.getPromisedDeliveryDate());
+                promised = today.plusDays(Math.max(0, offset));
+            }
+            PurchaseOrderDetail detail = PurchaseOrderDetail.line(copy, line.getProduct(), line.getQuantity(),
+                    line.getUnitCost(), line.getLeadTimeDays(), promised);
+            details.add(detail);
+        }
+        copy.replaceDetails(details);
+        return toResponse(purchaseOrderRepository.save(copy));
+    }
+    /** Confirma una orden aprobada para habilitar su recepción. */
+    @Transactional
+    public PurchaseOrderResponse confirm(Long id) {
+        PurchaseOrder order = requireOrder(id);
+        if (order.getStatus() != OrderStatus.PENDIENTE) {
+            throw new DomainException("Solo se confirma una orden pendiente");
+        }
+        order.requestTransition(OrderStatus.CONFIRMADO, false);
+        return toResponse(purchaseOrderRepository.save(order));
+    }
+
     @Transactional public PurchaseOrderResponse cancel(Long id) { PurchaseOrder order = requireOrder(id); order.cancelOpen(); return toResponse(purchaseOrderRepository.save(order)); }
     @Transactional public PurchaseOrderResponse receive(Long id, PurchaseOrderDtos.ReceivePurchaseOrderRequest request) { return toResponse(purchaseReceiptService.receive(id, request)); }
     @Transactional
     public PurchaseOrderResponse reopenDraft(Long id) {
         PurchaseOrder order = requireOrder(id);
-        if (!inventoryMovementRepository.findByReferenceServiceAndReferenceId("PROCUREMENT", id).isEmpty()) {
+        if (ledger.hasReceipts(id)) {
             throw new DomainException("No se puede volver a borrador: la orden ya generó stock");
         }
         if (!vendorBillRepository.findByPurchaseOrderId(id).isEmpty()) {
@@ -114,9 +179,9 @@ public class PurchaseOrderService {
         purchaseCatalogService.requirePaymentTerm(header.paymentTermId());
         purchaseCatalogService.requireVoucher(header.voucherTypeId());
         purchaseCatalogService.requireReceiptCondition(header.receiptConditionId());
-        Warehouse warehouse = warehouseRepository.findById(header.receiptWarehouseId())
+        WarehouseRef warehouse = warehouses.warehouse(header.receiptWarehouseId())
                 .orElseThrow(() -> new DomainException("Almacén de recepción no encontrado"));
-        if (!warehouse.getCompanyId().equals(header.legalEntityId())) {
+        if (!warehouse.companyId().equals(header.legalEntityId())) {
             throw new DomainException("El almacén de recepción no pertenece a la empresa");
         }
         order.describeHeader(
@@ -137,7 +202,7 @@ public class PurchaseOrderService {
                 header.reference(),
                 header.economicConditions(),
                 header.supplierAddress() == null || header.supplierAddress().isBlank() ? supplier.getAddress() : header.supplierAddress(),
-                header.receiptAddress() == null || header.receiptAddress().isBlank() ? warehouse.getLocationAddress() : header.receiptAddress(),
+                header.receiptAddress() == null || header.receiptAddress().isBlank() ? warehouse.locationAddress() : header.receiptAddress(),
                 header.observations()
         );
     }
@@ -146,14 +211,8 @@ public class PurchaseOrderService {
         List<PurchaseOrderDetail> details = new ArrayList<>();
         for (LineRequest line : requests) {
             Product product = productRepository.findById(line.productId()).orElseThrow(() -> new DomainException("Producto no existe: " + line.productId()));
-            PurchaseOrderDetail detail = new PurchaseOrderDetail();
-            detail.setPurchaseOrder(order);
-            detail.setProduct(product);
-            detail.setQuantity(line.quantity());
-            detail.setReceivedQuantity(0);
-            detail.setUnitCost(line.unitCost());
-            detail.setLeadTimeDays(line.leadTimeDays());
-            detail.setPromisedDeliveryDate(line.promisedDeliveryDate() != null ? line.promisedDeliveryDate() : (line.leadTimeDays() == null ? null : orderDate.plusDays(line.leadTimeDays())));
+            PurchaseOrderDetail detail = PurchaseOrderDetail.line(order, product, line.quantity(), line.unitCost(),
+                    line.leadTimeDays(), line.promisedDeliveryDate() != null ? line.promisedDeliveryDate() : (line.leadTimeDays() == null ? null : orderDate.plusDays(line.leadTimeDays())));
             details.add(detail);
         }
         return details;
@@ -167,7 +226,7 @@ public class PurchaseOrderService {
 
     private PurchaseOrderResponse toResponse(PurchaseOrder order) {
         List<PurchaseOrderLineResponse> lines = new ArrayList<>();
-        if (order.getDetails() != null) for (PurchaseOrderDetail detail : order.getDetails()) {
+        for (PurchaseOrderDetail detail : order.activeDetails()) {
             lines.add(new PurchaseOrderLineResponse(
                     detail.getId(),
                     detail.getProduct() == null ? null : detail.getProduct().getId(),

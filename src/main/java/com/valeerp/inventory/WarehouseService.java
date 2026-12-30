@@ -92,7 +92,9 @@ public class WarehouseService {
     @Transactional
     public WarehouseResponse update(Long id, UpdateWarehouseRequest request) {
         Warehouse warehouse = requireWarehouse(id);
-        Long branchId = resolveBranchId(warehouse.getCompanyId(), request.branchId());
+        Long branchId = request.branchId() == null
+                ? warehouse.getBranchId()
+                : resolveBranchId(warehouse.getCompanyId(), request.branchId());
         String code = request.code().trim().toUpperCase();
         if (warehouseRepository.existsByCompanyIdAndCodeAndIdNot(warehouse.getCompanyId(), code, id)) {
             throw new DomainException("Ya existe otro almacén con código " + code + " en la compañía");
@@ -102,7 +104,7 @@ public class WarehouseService {
             clearMainOfCompany(warehouse.getCompanyId(), warehouse.getId());
         }
         warehouse.relocate(branchId, code, request.name(), request.locationAddress(), main);
-        return toResponse(warehouseRepository.save(warehouse));
+        return toResponse(warehouseRepository.saveAndFlush(warehouse));
     }
 
     @Transactional
@@ -125,7 +127,7 @@ public class WarehouseService {
         if (branchId == null) {
             return null;
         }
-        Branch branch = branchRepository.findById(branchId)
+        Branch branch = branchRepository.findByIdAndDeletedAtIsNull(branchId)
                 .orElseThrow(() -> new DomainException("La sucursal no existe"));
         if (!companyId.equals(branch.getCompanyId())) {
             throw new DomainException("La sucursal no pertenece a la misma compañía");
@@ -153,6 +155,7 @@ public class WarehouseService {
                 warehouse.getName(),
                 warehouse.getLocationAddress(),
                 warehouse.isMain()
-        );
+        ,
+                warehouse.getCreatedAt(), warehouse.getCreatedBy(), warehouse.getUpdatedAt(), warehouse.getUpdatedBy());
     }
 }

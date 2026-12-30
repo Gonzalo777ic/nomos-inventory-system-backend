@@ -1,5 +1,7 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.procurement.VendorReturnDtos.CreateRequest;
 import com.valeerp.procurement.VendorReturnDtos.Response;
 import jakarta.validation.Valid;
@@ -28,8 +30,10 @@ public class VendorReturnController {
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_COMPRAS', 'ROLE_AUDITOR')")
-    public List<Response> list(@RequestParam Long purchaseOrderId) {
-        return vendorReturnService.listByPurchaseOrder(purchaseOrderId);
+    public List<Response> list(@RequestParam(required = false) Long purchaseOrderId) {
+        return purchaseOrderId == null
+                ? vendorReturnService.listAll()
+                : vendorReturnService.listByPurchaseOrder(purchaseOrderId);
     }
 
     @GetMapping("/{id}")
@@ -38,6 +42,7 @@ public class VendorReturnController {
         return vendorReturnService.get(id);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_VENDOR_RETURN_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_COMPRAS')")
@@ -45,12 +50,14 @@ public class VendorReturnController {
         return vendorReturnService.createDraft(request);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_VENDOR_RETURN_WRITE)
     @PostMapping("/{id}/confirm")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_COMPRAS')")
     public Response confirm(@PathVariable Long id) {
         return vendorReturnService.confirm(id);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_VENDOR_RETURN_WRITE)
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_COMPRAS')")
     public Response cancel(@PathVariable Long id) {

@@ -1,7 +1,7 @@
 package com.valeerp.catalog;
 
-import com.valeerp.inventory.service.model.Brand;
-import com.valeerp.inventory.service.repository.BrandRepository;
+import com.valeerp.catalog.model.Brand;
+import com.valeerp.catalog.repository.BrandRepository;
 import com.valeerp.catalog.BrandDtos.BrandResponse;
 import com.valeerp.catalog.BrandDtos.CreateBrandRequest;
 import com.valeerp.catalog.BrandDtos.UpdateBrandRequest;
@@ -44,7 +44,7 @@ public class BrandService {
             throw new DomainException("Ya existe una marca con el código " + request.code());
         }
         Brand brand = Brand.register(request.name(), request.code(), request.website(), request.logoUrl());
-        return toResponse(brandRepository.save(brand));
+        return toResponse(brandRepository.saveAndFlush(brand));
     }
 
     @Transactional
@@ -57,7 +57,7 @@ public class BrandService {
             throw new DomainException("Ya existe otra marca con el código " + request.code());
         }
         brand.rename(request.name(), request.code(), request.website(), request.logoUrl());
-        return toResponse(brandRepository.save(brand));
+        return toResponse(brandRepository.saveAndFlush(brand));
     }
 
     @Transactional
@@ -74,6 +74,7 @@ public class BrandService {
 
     private BrandResponse toResponse(Brand brand) {
         return new BrandResponse(brand.getId(), brand.getName(), brand.getCode(),
-                brand.getWebsite(), brand.getLogoUrl());
+                brand.getWebsite(), brand.getLogoUrl(),
+                brand.getCreatedAt(), brand.getCreatedBy(), brand.getUpdatedAt(), brand.getUpdatedBy());
     }
 }

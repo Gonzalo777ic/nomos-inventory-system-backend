@@ -2,6 +2,18 @@ valeerp:
   cors:
     allowed-origin-patterns: http://localhost:3000,http://localhost:4000,http://localhost:8081,https://*.vercel.app
   procurement:
+    match-quantity-tolerance: ${PURCHASE_MATCH_QUANTITY_TOLERANCE:0}
+    match-price-tolerance-percent: ${PURCHASE_MATCH_PRICE_TOLERANCE:0}
+    # Niveles iniciales; luego se administran desde la bandeja de aprobaciones.
+    approval-levels:
+      - name: Jefatura de compras
+        threshold: 5000.00
+        role: ROLE_COMPRAS
+      - name: Gerencia
+        threshold: 20000.00
+        role: ROLE_ADMIN
     identity:
       openruc-base-url: ${OPENRUC_BASE_URL:https://openruc.com/api}
       apiinti-base-url: ${APIINTI_BASE_URL:https://app.apiinti.dev/api/v1}
+      rate-limit-requests: ${IDENTITY_LOOKUP_RATE_LIMIT:20}
+      rate-limit-window: ${IDENTITY_LOOKUP_RATE_WINDOW:1m}

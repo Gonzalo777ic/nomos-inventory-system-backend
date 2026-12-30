@@ -1,15 +1,15 @@
 package com.valeerp.procurement;
 
-import com.valeerp.inventory.service.model.Product;
-import com.valeerp.inventory.service.model.PurchaseOrder;
-import com.valeerp.inventory.service.model.Quotation;
-import com.valeerp.inventory.service.model.QuotationDetail;
-import com.valeerp.inventory.service.model.QuotationStatus;
-import com.valeerp.inventory.service.model.Supplier;
-import com.valeerp.inventory.service.repository.ProductRepository;
-import com.valeerp.inventory.service.repository.PurchaseOrderRepository;
-import com.valeerp.inventory.service.repository.QuotationRepository;
-import com.valeerp.inventory.service.repository.SupplierRepository;
+import com.valeerp.catalog.model.Product;
+import com.valeerp.procurement.model.PurchaseOrder;
+import com.valeerp.procurement.model.Quotation;
+import com.valeerp.procurement.model.QuotationDetail;
+import com.valeerp.procurement.model.QuotationStatus;
+import com.valeerp.procurement.model.Supplier;
+import com.valeerp.catalog.repository.ProductRepository;
+import com.valeerp.procurement.repository.PurchaseOrderRepository;
+import com.valeerp.procurement.repository.QuotationRepository;
+import com.valeerp.procurement.repository.SupplierRepository;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import com.valeerp.procurement.QuotationDtos.ConvertResponse;

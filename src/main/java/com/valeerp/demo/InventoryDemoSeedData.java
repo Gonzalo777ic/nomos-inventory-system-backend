@@ -11,6 +11,7 @@ final class InventoryDemoSeedData {
     static final String STOCK_MARKER = "DEMO:STOCK-SEED";
     static final String PICKING_MARKER = "DEMO:PICKING-SEED";
     static final String PRODUCTION_MARKER = "DEMO:PRODUCTION-SEED";
+    static final String PRODUCTION_CODE_PREFIX = "DEMO-OF-";
 
     private InventoryDemoSeedData() {
     }

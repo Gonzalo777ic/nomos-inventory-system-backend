@@ -2,6 +2,8 @@ package com.valeerp.procurement;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.time.Duration;
+
 /**
  * Direcciones de las consultas públicas de RUC y DNI. La llave no tiene valor por defecto.
  */
@@ -11,6 +13,24 @@ public class IdentityLookupProperties {
     private String openrucBaseUrl;
     private String apiintiBaseUrl;
     private String apiintiApiKey = "";
+    private int rateLimitRequests;
+    private Duration rateLimitWindow;
+
+    public int getRateLimitRequests() {
+        return rateLimitRequests;
+    }
+
+    public void setRateLimitRequests(int rateLimitRequests) {
+        this.rateLimitRequests = rateLimitRequests;
+    }
+
+    public Duration getRateLimitWindow() {
+        return rateLimitWindow;
+    }
+
+    public void setRateLimitWindow(Duration rateLimitWindow) {
+        this.rateLimitWindow = rateLimitWindow;
+    }
 
     public String getOpenrucBaseUrl() {
         return openrucBaseUrl;

@@ -17,5 +17,11 @@ public interface VendorBillRepository extends JpaRepository<VendorBill, Long> {
 
     List<VendorBill> findBySupplierId(Long supplierId);
 
+    List<VendorBill> findBySupplierIdOrderByBillDateDescIdDesc(Long supplierId);
+
     List<VendorBill> findByPurchaseOrderId(Long purchaseOrderId);
+
+    List<VendorBill> findByStatus(VendorBillStatus status);
+
+    List<VendorBill> findByDocumentNumberOrderByIdAsc(String documentNumber);
 }

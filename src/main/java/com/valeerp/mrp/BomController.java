@@ -1,5 +1,7 @@
 package com.valeerp.mrp;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.mrp.BomDtos.CreateRequest;
 import com.valeerp.mrp.BomDtos.ExplosionRequest;
 import com.valeerp.mrp.BomDtos.ExplosionResponse;
@@ -44,6 +46,7 @@ public class BomController {
         return bomService.get(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_BOM_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_INVENTORY_MANAGER')")
@@ -51,24 +54,28 @@ public class BomController {
         return bomService.create(request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_BOM_WRITE)
     @PostMapping("/{id}/activate")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_INVENTORY_MANAGER')")
     public Response activate(@PathVariable Long id) {
         return bomService.activate(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_BOM_WRITE)
     @PostMapping("/{id}/archive")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_INVENTORY_MANAGER')")
     public Response archive(@PathVariable Long id) {
         return bomService.archive(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_BOM_READ)
     @PostMapping("/{id}/explode")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_AUDITOR', 'ROLE_INVENTORY_MANAGER')")
     public ExplosionResponse explode(@PathVariable Long id, @Valid @RequestBody ExplosionRequest request) {
         return bomService.explode(id, request.finishedQuantity());
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_BOM_UNLINK)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")

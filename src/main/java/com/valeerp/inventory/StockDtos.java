@@ -1,5 +1,6 @@
 package com.valeerp.inventory;
 
+import java.time.Instant;
 import com.valeerp.kernel.Money;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -94,7 +95,8 @@ public final class StockDtos {
     ) {
     }
 
-    public record LotResponse(Long id, Long productId, String lotNumber, LocalDate expirationDate) {
+    public record LotResponse(Long id, Long productId, String lotNumber, LocalDate expirationDate,
+            Instant createdAt, String createdBy, Instant updatedAt, String updatedBy) {
     }
 
     public record SerialResponse(Long id, Long productId, Long lotId, String serialNumber) {

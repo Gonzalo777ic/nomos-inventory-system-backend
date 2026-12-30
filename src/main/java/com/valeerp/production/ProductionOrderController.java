@@ -1,5 +1,7 @@
 package com.valeerp.production;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.production.ProductionOrderDtos.LineQuantityRequest;
 import com.valeerp.production.ProductionOrderDtos.LineWriteRequest;
 import com.valeerp.production.ProductionOrderDtos.Response;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/** Fachada de compatibilidad sobre las órdenes de fabricación de MRP. */
 @RestController
 @RequestMapping("/api/production/orders")
 public class ProductionOrderController {
@@ -44,6 +47,7 @@ public class ProductionOrderController {
         return productionOrderService.get(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_MANUFACTURING_ORDER_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(STAFF)
@@ -51,18 +55,21 @@ public class ProductionOrderController {
         return productionOrderService.create(request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_MANUFACTURING_ORDER_WRITE)
     @PutMapping("/{id}")
     @PreAuthorize(STAFF)
     public Response update(@PathVariable Long id, @Valid @RequestBody WriteRequest request) {
         return productionOrderService.update(id, request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_MANUFACTURING_ORDER_WRITE)
     @PostMapping("/{id}/lines")
     @PreAuthorize(STAFF)
     public Response addLine(@PathVariable Long id, @Valid @RequestBody LineWriteRequest request) {
         return productionOrderService.addLine(id, request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_MANUFACTURING_ORDER_WRITE)
     @PutMapping("/{id}/lines/{lineId}")
     @PreAuthorize(STAFF)
     public Response rewriteLine(
@@ -73,24 +80,28 @@ public class ProductionOrderController {
         return productionOrderService.rewriteLineQuantity(id, lineId, request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_MANUFACTURING_ORDER_WRITE)
     @PostMapping("/{id}/lines/{lineId}/remove")
     @PreAuthorize(STAFF)
     public Response removeLine(@PathVariable Long id, @PathVariable Long lineId) {
         return productionOrderService.removeLine(id, lineId);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_MANUFACTURING_ORDER_WRITE)
     @PostMapping("/{id}/open")
     @PreAuthorize(STAFF)
     public Response open(@PathVariable Long id) {
         return productionOrderService.open(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_MANUFACTURING_ORDER_WRITE)
     @PostMapping("/{id}/finalize")
     @PreAuthorize(STAFF)
     public Response finalizeOrder(@PathVariable Long id) {
         return productionOrderService.finalize(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_MANUFACTURING_ORDER_WRITE)
     @PostMapping("/{id}/cancel")
     @PreAuthorize(STAFF)
     public Response cancel(@PathVariable Long id) {

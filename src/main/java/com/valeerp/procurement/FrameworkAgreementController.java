@@ -1,5 +1,7 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.procurement.FrameworkAgreementDtos.CreateRequest;
 import com.valeerp.procurement.FrameworkAgreementDtos.PriceLookupResponse;
@@ -33,8 +35,10 @@ public class FrameworkAgreementController {
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_COMPRAS', 'ROLE_AUDITOR')")
-    public List<Response> list(@RequestParam Long supplierId) {
-        return frameworkAgreementService.listBySupplier(supplierId);
+    public List<Response> list(@RequestParam(required = false) Long supplierId) {
+        return supplierId == null
+                ? frameworkAgreementService.listAll()
+                : frameworkAgreementService.listBySupplier(supplierId);
     }
 
     @GetMapping("/{id}")
@@ -53,6 +57,7 @@ public class FrameworkAgreementController {
                 .orElseThrow(() -> new DomainException("No hay precio vigente en acuerdo marco"));
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_FRAMEWORK_AGREEMENT_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_COMPRAS')")
@@ -60,18 +65,21 @@ public class FrameworkAgreementController {
         return frameworkAgreementService.create(request);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_FRAMEWORK_AGREEMENT_WRITE)
     @PostMapping("/{id}/activate")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_COMPRAS')")
     public Response activate(@PathVariable Long id) {
         return frameworkAgreementService.activate(id);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_FRAMEWORK_AGREEMENT_WRITE)
     @PostMapping("/{id}/close")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_COMPRAS')")
     public Response close(@PathVariable Long id) {
         return frameworkAgreementService.close(id);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_FRAMEWORK_AGREEMENT_UNLINK)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")

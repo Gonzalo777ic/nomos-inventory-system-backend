@@ -1,5 +1,6 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.AttributeOverride;
@@ -19,7 +20,7 @@ import java.time.LocalDate;
 
 @Entity
 @Table(name = "purchase_framework_agreement_lines")
-public class FrameworkAgreementLine {
+public class FrameworkAgreementLine extends CompanyScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

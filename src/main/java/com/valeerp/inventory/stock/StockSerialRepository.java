@@ -12,4 +12,8 @@ public interface StockSerialRepository extends JpaRepository<StockSerial, Long> 
     List<StockSerial> findByProductIdOrderBySerialNumberAsc(Long productId);
 
     boolean existsByProductIdAndSerialNumber(Long productId, String serialNumber);
+
+    List<StockSerial> findTop50BySerialNumberContainingOrderBySerialNumberAsc(String fragment);
+
+    List<StockSerial> findByLotIdOrderBySerialNumberAsc(Long lotId);
 }

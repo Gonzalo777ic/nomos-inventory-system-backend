@@ -2,7 +2,7 @@ package com.valeerp.inventory;
 
 import com.valeerp.inventory.service.repository.InventoryItemRepository;
 import com.valeerp.inventory.service.repository.InventoryMovementRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
+import com.valeerp.catalog.repository.ProductRepository;
 import com.valeerp.inventory.service.repository.WarehouseRepository;
 import com.valeerp.inventory.location.InternalLocationRepository;
 import com.valeerp.inventory.stock.StockLotRepository;

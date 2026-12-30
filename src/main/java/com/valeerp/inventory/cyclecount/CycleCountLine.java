@@ -1,5 +1,6 @@
 package com.valeerp.inventory.cyclecount;
 
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,7 +14,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "cycle_count_lines")
-public class CycleCountLine {
+public class CycleCountLine extends CompanyScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

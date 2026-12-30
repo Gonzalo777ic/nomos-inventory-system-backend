@@ -1,25 +1,19 @@
-# Inventory valuation stub (local)
+# Valoración de inventario
 
-**Status:** documented stub inside el inventario de ValeERP.  
-**No Feign / no cross-accounting integration.** Contabilidad remains owner of journal entries.
+`InventoryValuationService` valora el stock al coste promedio ponderado móvil de cada producto.
 
-## Modes
-
-| Mode | Meaning in this stub |
-|---|---|
-| `PERIODIC` | Snapshot: sum of `onHand × unitCost` (Money) over quants (`InventoryItem`). |
-| `PERPETUAL` | Same snapshot today; intended future hook when each `InventoryMovement` would propose a valuation event to Accounting. |
+- Cada `InventoryMovement` guarda `unitCost` y `averageCostAfter`.
+- Las entradas recalculan el promedio; las salidas se valorizan al promedio vigente.
+- Las transferencias internas no alteran el promedio.
+- Los movimientos legados sin coste se reconstruyen con el coste del quant.
 
 ## API
 
-`GET /api/inventory/valuation?mode=PERIODIC|PERPETUAL&warehouseId=` (optional warehouse filter)
+`GET /api/inventory/valuation?mode=PERPETUAL|PERIODIC&warehouseId=&asOf=`
 
-Returns a read-only `ValuationSnapshot` with lines per quant and a Money total. Currency follows each quant’s `unitCost` (PEN first).
+- `PERPETUAL`: stock vigente y mercadería en tránsito.
+- `PERIODIC`: stock a la fecha de corte `asOf`, reconstruido desde el libro.
 
-## Explicit non-goals
+`GET /api/inventory/kardex?productId=&warehouseId=&from=&to=`
 
-- No `JournalEntry` creation.
-- No Feign to la contabilidad de ValeERP.
-- No posting of COGS / stock valuation accounts.
-
-When Contabilidad is ready, replace this stub with a published port (e.g. `InventoryValued` event) owned by inventory and consumed by accounting — still without Feign from UI.
+No se publican asientos contables desde inventario.

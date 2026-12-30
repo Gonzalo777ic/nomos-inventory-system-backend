@@ -1,5 +1,6 @@
 package com.valeerp.inventory.picking;
 
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.inventory.service.model.PickingStatus;
 import com.valeerp.inventory.OperationType;
 import com.valeerp.kernel.DomainException;
@@ -27,14 +28,11 @@ import java.util.Objects;
  */
 @Entity
 @Table(name = "pickings")
-public class Picking {
+public class Picking extends CompanyScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @Column(name = "company_id", nullable = false)
-    private Long companyId;
 
     @Column(nullable = false, length = 40)
     private String code;
@@ -97,7 +95,7 @@ public class Picking {
             throw new DomainException("La transferencia interna exige almacén destino");
         }
         Picking picking = new Picking();
-        picking.companyId = companyId;
+        picking.assignCompany(companyId);
         picking.code = code.trim().toUpperCase();
         picking.operationType = operationType;
         picking.status = PickingStatus.DRAFT;
@@ -166,10 +164,6 @@ public class Picking {
 
     public Long getId() {
         return id;
-    }
-
-    public Long getCompanyId() {
-        return companyId;
     }
 
     public String getCode() {

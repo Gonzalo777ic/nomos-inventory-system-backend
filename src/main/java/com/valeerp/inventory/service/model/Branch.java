@@ -16,27 +16,28 @@ import jakarta.persistence.Table;
 @Table(name = "branches")
 public class Branch extends SoftDeletable {
 
+    private static final int CODE_MAX = 40;
+    private static final int NAME_MAX = 160;
+    private static final int ADDRESS_MAX = 255;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "company_id", nullable = false)
-    private Long companyId;
-
-    @Column(nullable = false, length = 40)
+    @Column(nullable = false, length = CODE_MAX)
     private String code;
 
-    @Column(nullable = false, length = 160)
+    @Column(nullable = false, length = NAME_MAX)
     private String name;
 
-    @Column(length = 255)
+    @Column(length = ADDRESS_MAX)
     private String address;
 
     protected Branch() {
     }
 
     private Branch(Long companyId, String code, String name, String address) {
-        this.companyId = companyId;
+        this.assignCompany(companyId);
         this.code = code;
         this.name = name;
         this.address = address;
@@ -61,10 +62,6 @@ public class Branch extends SoftDeletable {
         return id;
     }
 
-    public Long getCompanyId() {
-        return companyId;
-    }
-
     public String getCode() {
         return code;
     }
@@ -87,11 +84,19 @@ public class Branch extends SoftDeletable {
         if (code == null || code.isBlank()) {
             throw new DomainException("El código de sucursal es obligatorio");
         }
+        requireLength(normalizeCode(code), CODE_MAX, "El código de sucursal");
     }
 
     private static void requireName(String name) {
         if (name == null || name.isBlank()) {
             throw new DomainException("El nombre de sucursal es obligatorio");
+        }
+        requireLength(name.trim(), NAME_MAX, "El nombre de sucursal");
+    }
+
+    private static void requireLength(String value, int max, String label) {
+        if (value.length() > max) {
+            throw new DomainException(label + " admite hasta " + max + " caracteres");
         }
     }
 
@@ -103,6 +108,7 @@ public class Branch extends SoftDeletable {
         if (value == null || value.isBlank()) {
             return null;
         }
+        requireLength(value.trim(), ADDRESS_MAX, "La dirección de sucursal");
         return value.trim();
     }
 }

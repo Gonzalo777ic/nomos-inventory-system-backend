@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -29,8 +30,12 @@ public final class VendorBillDtos {
             @NotBlank String documentNumber,
             @NotNull LocalDate billDate,
             @NotEmpty @Valid List<LineRequest> lines,
-            Money taxAmount
+            @NotNull Long taxRateId,
+            LocalDate dueDate
     ) {
+    }
+
+    public record PayVendorBillRequest(Long paymentMethodId, String reference) {
     }
 
     public record VendorBillLineResponse(
@@ -54,7 +59,13 @@ public final class VendorBillDtos {
             Money taxAmount,
             Money totalAmount,
             String accountingStubRef,
-            List<VendorBillLineResponse> lines
+            List<VendorBillLineResponse> lines,
+            Long taxRateId,
+            String taxRateName,
+            BigDecimal taxRate,
+            Long paymentMethodId,
+            String paymentReference,
+            LocalDate dueDate
     ) {
     }
 }

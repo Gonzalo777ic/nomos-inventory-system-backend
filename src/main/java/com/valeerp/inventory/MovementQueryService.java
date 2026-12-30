@@ -89,7 +89,7 @@ public class MovementQueryService {
         return toResponse(created);
     }
 
-    private MovementResponse toResponse(InventoryMovement movement) {
+    public MovementResponse toResponse(InventoryMovement movement) {
         Long quantId = movement.getInventoryItem() == null ? null : movement.getInventoryItem().getId();
         Long productId = movement.getProduct() == null ? null : movement.getProduct().getId();
         return new MovementResponse(

@@ -1,7 +1,12 @@
 package com.valeerp.mrp;
 
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.kernel.DomainException;
+import com.valeerp.kernel.Money;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -12,12 +17,12 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * Línea de consumo teórico (y consumido) de una {@link ManufacturingOrder}.
+ * Línea de consumo teórico y real de una {@link ManufacturingOrder}.
  * Snapshot al confirmar; no se borra del libro.
  */
 @Entity
 @Table(name = "mrp_mo_component_lines")
-public class MoComponentLine {
+public class MoComponentLine extends CompanyScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -36,10 +41,23 @@ public class MoComponentLine {
     @Column(name = "consumed_quantity", nullable = false)
     private int consumedQuantity;
 
+    @Column(name = "scrapped_quantity")
+    private Integer scrappedQuantity;
+
+    @Column(name = "consumption_recorded")
+    private Boolean consumptionRecorded;
+
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "amount", column = @Column(name = "planned_unit_cost", precision = 19, scale = 2)),
+            @AttributeOverride(name = "currencyCode", column = @Column(name = "planned_unit_cost_currency", length = 3))
+    })
+    private Money plannedUnitCost;
+
     protected MoComponentLine() {
     }
 
-    static MoComponentLine planned(Long productId, int plannedQuantity) {
+    static MoComponentLine planned(Long productId, int plannedQuantity, Money plannedUnitCost) {
         if (productId == null) {
             throw new DomainException("La línea de OF exige producto");
         }
@@ -50,6 +68,9 @@ public class MoComponentLine {
         line.productId = productId;
         line.plannedQuantity = plannedQuantity;
         line.consumedQuantity = 0;
+        line.scrappedQuantity = 0;
+        line.consumptionRecorded = false;
+        line.plannedUnitCost = plannedUnitCost;
         return line;
     }
 
@@ -57,11 +78,19 @@ public class MoComponentLine {
         this.manufacturingOrder = order;
     }
 
-    void markConsumed() {
-        if (consumedQuantity > 0) {
-            throw new DomainException("El componente ya fue consumido en esta OF");
+    void addConsumption(int quantity) {
+        this.consumedQuantity = Math.addExact(consumedQuantity, quantity);
+        this.consumptionRecorded = true;
+    }
+
+    void addScrap(int quantity) {
+        this.scrappedQuantity = Math.addExact(getScrappedQuantity(), quantity);
+    }
+
+    void adoptPlannedUnitCost(Money cost) {
+        if (plannedUnitCost == null) {
+            this.plannedUnitCost = cost;
         }
-        this.consumedQuantity = plannedQuantity;
     }
 
     public Long getId() {
@@ -80,7 +109,15 @@ public class MoComponentLine {
         return consumedQuantity;
     }
 
+    public int getScrappedQuantity() {
+        return scrappedQuantity == null ? 0 : scrappedQuantity;
+    }
+
+    public Money getPlannedUnitCost() {
+        return plannedUnitCost;
+    }
+
     public boolean isConsumed() {
-        return consumedQuantity > 0;
+        return Boolean.TRUE.equals(consumptionRecorded) || consumedQuantity > 0;
     }
 }

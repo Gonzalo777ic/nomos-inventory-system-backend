@@ -15,7 +15,13 @@ public final class ProductionOrderDtos {
             @NotNull Long legalEntityId,
             @NotNull Integer cycle,
             @NotNull Long clientId,
-            String observations
+            String observations,
+            Long productId,
+            BigDecimal quantityPlanned,
+            Long warehouseId,
+            Long bomId,
+            String code,
+            String salesOrderRef
     ) {
     }
 
@@ -39,18 +45,6 @@ public final class ProductionOrderDtos {
             BigDecimal quantityProduced,
             String salesOrderRef
     ) {
-        static LineResponse from(ProductionOrderLine line) {
-            return new LineResponse(
-                    line.getId(),
-                    line.getProductId(),
-                    line.getProductSku(),
-                    line.getProductName(),
-                    line.getUomName(),
-                    line.getQuantityPlanned(),
-                    line.getQuantityProduced(),
-                    line.getSalesOrderRef()
-            );
-        }
     }
 
     public record Response(
@@ -67,38 +61,5 @@ public final class ProductionOrderDtos {
             Instant cancelledAt,
             List<LineResponse> lines
     ) {
-        static Response from(ProductionOrder order) {
-            return new Response(
-                    order.getId(),
-                    order.getLegalEntityId(),
-                    order.getProductionCycle().number(),
-                    order.getProductionCycle().label(),
-                    order.getClientId(),
-                    order.getObservations(),
-                    order.getStatus().name(),
-                    order.getCreatedAt(),
-                    order.getOpenedAt(),
-                    order.getFinalizedAt(),
-                    order.getCancelledAt(),
-                    order.getLines().stream().map(LineResponse::from).toList()
-            );
-        }
-
-        static Response summary(ProductionOrder order) {
-            return new Response(
-                    order.getId(),
-                    order.getLegalEntityId(),
-                    order.getProductionCycle().number(),
-                    order.getProductionCycle().label(),
-                    order.getClientId(),
-                    order.getObservations(),
-                    order.getStatus().name(),
-                    order.getCreatedAt(),
-                    order.getOpenedAt(),
-                    order.getFinalizedAt(),
-                    order.getCancelledAt(),
-                    List.of()
-            );
-        }
     }
 }

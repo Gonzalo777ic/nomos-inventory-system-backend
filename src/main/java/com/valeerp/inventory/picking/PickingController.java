@@ -1,5 +1,7 @@
 package com.valeerp.inventory.picking;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.inventory.picking.PickingDtos.AddPickingLineRequest;
 import com.valeerp.inventory.picking.PickingDtos.CreatePickingRequest;
 import com.valeerp.inventory.picking.PickingDtos.PickingResponse;
@@ -47,6 +49,7 @@ public class PickingController {
         return pickingService.get(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_PICKING_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(WRITE)
@@ -54,24 +57,28 @@ public class PickingController {
         return pickingService.create(request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_PICKING_WRITE)
     @PostMapping("/{id}/lines")
     @PreAuthorize(WRITE)
     public PickingResponse addLine(@PathVariable Long id, @Valid @RequestBody AddPickingLineRequest request) {
         return pickingService.addLine(id, request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_PICKING_WRITE)
     @PostMapping("/{id}/confirm")
     @PreAuthorize(WRITE)
     public PickingResponse confirm(@PathVariable Long id) {
         return pickingService.confirm(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_PICKING_WRITE)
     @PostMapping("/{id}/complete")
     @PreAuthorize(WRITE)
     public PickingResponse complete(@PathVariable Long id) {
         return pickingService.complete(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_PICKING_WRITE)
     @PostMapping("/{id}/cancel")
     @PreAuthorize(WRITE)
     public PickingResponse cancel(@PathVariable Long id) {

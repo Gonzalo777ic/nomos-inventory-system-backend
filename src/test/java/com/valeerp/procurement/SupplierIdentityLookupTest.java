@@ -1,11 +1,14 @@
 package com.valeerp.procurement;
 
+import com.valeerp.procurement.model.StreetType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.valeerp.kernel.DomainException;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.env.StandardEnvironment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SupplierIdentityLookupTest {
@@ -15,6 +18,13 @@ class SupplierIdentityLookupTest {
             new StandardEnvironment(),
             new UbigeoDirectory()
     );
+
+    @Test
+    void conventionalRucNeedsPrefixAndCheckDigit() {
+        assertTrue(SupplierDocumentPolicy.isConventionalRuc("20131312955"));
+        assertFalse(SupplierDocumentPolicy.isConventionalRuc("20131312956"));
+        assertFalse(SupplierDocumentPolicy.isConventionalRuc("12345"));
+    }
 
     @Test
     void rucRequiresElevenDigits() {

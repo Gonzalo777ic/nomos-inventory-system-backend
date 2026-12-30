@@ -1,8 +1,14 @@
 package com.valeerp.inventory.service.model;
 
+import com.valeerp.catalog.model.Product;
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.inventory.OperationType;
 import com.valeerp.inventory.stock.LotTraceabilityPolicy;
 import com.valeerp.kernel.DomainException;
+import com.valeerp.kernel.Money;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.AttributeOverrides;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -24,7 +30,7 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "inventory_movements")
-public class InventoryMovement {
+public class InventoryMovement extends CompanyScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -88,6 +94,20 @@ public class InventoryMovement {
     @Column(name = "cancelled", nullable = false)
     private boolean cancelled;
 
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "amount", column = @Column(name = "unit_cost", precision = 19, scale = 2)),
+            @AttributeOverride(name = "currencyCode", column = @Column(name = "unit_cost_currency", length = 3))
+    })
+    private Money unitCost;
+
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "amount", column = @Column(name = "average_cost_after", precision = 19, scale = 2)),
+            @AttributeOverride(name = "currencyCode", column = @Column(name = "average_cost_after_currency", length = 3))
+    })
+    private Money averageCostAfter;
+
     protected InventoryMovement() {
     }
 
@@ -98,6 +118,22 @@ public class InventoryMovement {
         if (delta == 0) {
             throw new DomainException("El movimiento no puede ser cero");
         }
+        return create(quant, delta, operationType, reason, referenceId, referenceService, when, stockLotId, stockSerialId);
+    }
+
+    /** Ajuste de valor sin cambio de cantidad: actualiza el promedio ponderado del libro. */
+    public static InventoryMovement revaluation(InventoryMovement source, String reason, Long referenceId,
+                                                String referenceService, LocalDateTime when,
+                                                Money unitAdjustment, Money averageAfter) {
+        InventoryMovement movement = create(source.getInventoryItem(), 0, OperationType.ADJUSTMENT, reason,
+                referenceId, referenceService, when, source.getStockLotId(), source.getStockSerialId());
+        movement.value(unitAdjustment, averageAfter);
+        return movement;
+    }
+
+    private static InventoryMovement create(InventoryItem quant, int delta, OperationType operationType,
+                                            String reason, Long referenceId, String referenceService,
+                                            LocalDateTime when, Long stockLotId, Long stockSerialId) {
         if (operationType == null) {
             throw new DomainException("El tipo de operación es obligatorio");
         }
@@ -126,6 +162,22 @@ public class InventoryMovement {
         movement.referenceService = referenceService;
         movement.cancelled = false;
         return movement;
+    }
+
+    public void value(Money unitCost, Money averageCostAfter) {
+        if (this.unitCost != null) {
+            throw new DomainException("El movimiento ya fue valorizado");
+        }
+        this.unitCost = unitCost;
+        this.averageCostAfter = averageCostAfter;
+    }
+
+    public Money getUnitCost() {
+        return unitCost;
+    }
+
+    public Money getAverageCostAfter() {
+        return averageCostAfter;
     }
 
     public void markCancelled() {

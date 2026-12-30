@@ -1,13 +1,14 @@
 package com.valeerp.procurement;
 
-/**
- * Stub interno de asiento contable propuesto desde factura de proveedor.
- * Sin Feign a Contabilidad externa.
- */
+/** Publica hacia contabilidad los hechos de una factura de proveedor. */
 public interface VendorBillAccountingPort {
 
     /**
-     * @return referencia local del asiento stub propuesto
+     * @return referencia del asiento solicitado
      */
     String proposeEntry(VendorBill bill);
+
+    void cancelEntry(VendorBill bill);
+
+    void recordPayment(VendorBill bill);
 }

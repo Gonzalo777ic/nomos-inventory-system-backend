@@ -3,11 +3,11 @@ package com.valeerp.inventory;
 import com.valeerp.inventory.service.model.InventoryItem;
 import com.valeerp.inventory.service.model.InventoryMovement;
 import com.valeerp.inventory.service.model.MovementType;
-import com.valeerp.inventory.service.model.Product;
+import com.valeerp.catalog.model.Product;
 import com.valeerp.inventory.service.model.Warehouse;
 import com.valeerp.inventory.service.repository.InventoryItemRepository;
 import com.valeerp.inventory.service.repository.InventoryMovementRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
+import com.valeerp.catalog.repository.ProductRepository;
 import com.valeerp.inventory.service.repository.WarehouseRepository;
 import com.valeerp.inventory.location.InternalLocation;
 import com.valeerp.inventory.location.InternalLocationRepository;
@@ -18,6 +18,7 @@ import com.valeerp.inventory.stock.StockLotRepository;
 import com.valeerp.inventory.stock.StockQuantityPolicy;
 import com.valeerp.inventory.stock.StockSerial;
 import com.valeerp.inventory.stock.StockSerialRepository;
+import com.valeerp.inventory.valuation.MovementCosting;
 import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -43,6 +44,7 @@ public class StockService {
     private final StockSerialRepository stockSerialRepository;
     private final StockQuantityPolicy quantityPolicy;
     private final Clock clock;
+    private final MovementCosting costing;
 
     public StockService(InventoryItemRepository itemRepository,
                         InventoryMovementRepository movementRepository,
@@ -62,6 +64,7 @@ public class StockService {
         this.stockSerialRepository = stockSerialRepository;
         this.quantityPolicy = quantityPolicy;
         this.clock = clock;
+        this.costing = new MovementCosting(movementRepository);
     }
 
     @Transactional
@@ -106,7 +109,7 @@ public class StockService {
         }
         return apply(quant, quantity,
                 operationType == null ? OperationType.RECEIPT : operationType,
-                reason, referenceId, referenceService);
+                reason, referenceId, referenceService, unitCost, null);
     }
 
     /** Compatibilidad recepción OC: ubicación STOCK por defecto del almacén. */
@@ -162,7 +165,7 @@ public class StockService {
                 continue;
             }
             apply(movement.getInventoryItem(), -movement.getQuantityChange(), movement.getOperationType(),
-                    "Reverso: " + reason, referenceId, referenceService);
+                    "Reverso: " + reason, referenceId, referenceService, null, movement);
             movement.markCancelled();
             movementRepository.save(movement);
         }
@@ -190,6 +193,12 @@ public class StockService {
 
     private InventoryMovement apply(InventoryItem quant, int delta, OperationType operationType, String reason,
                                     Long referenceId, String referenceService) {
+        return apply(quant, delta, operationType, reason, referenceId, referenceService, null, null);
+    }
+
+    private InventoryMovement apply(InventoryItem quant, int delta, OperationType operationType, String reason,
+                                    Long referenceId, String referenceService, Money incomingCost,
+                                    InventoryMovement reversed) {
         LotTraceabilityPolicy.assertQuantReady(quant);
         StockLot stockLot = resolveLot(quant);
         Long serialId = resolveSerialId(quant, stockLot.getId());
@@ -206,15 +215,22 @@ public class StockService {
                 stockLot.getId(),
                 serialId
         );
+        costing.value(movement, incomingCost, reversed);
         return movementRepository.save(movement);
     }
 
     private StockLot resolveLot(InventoryItem quant) {
         Long productId = quant.getProduct().getId();
         String lotNumber = quant.getLotNumber();
-        return stockLotRepository.findByProductIdAndLotNumber(productId, lotNumber)
+        StockLot lot = stockLotRepository.findByProductIdAndLotNumber(productId, lotNumber)
                 .orElseGet(() -> stockLotRepository.save(
                         StockLot.open(productId, lotNumber, quant.getExpirationDate())));
+        if (lot.getExpirationDate() == null && quant.getExpirationDate() != null) {
+            lot.rescheduleExpiration(quant.getExpirationDate());
+        } else if (quant.getExpirationDate() == null && lot.getExpirationDate() != null) {
+            quant.rescheduleExpiration(lot.getExpirationDate());
+        }
+        return lot;
     }
 
     private Long resolveSerialId(InventoryItem quant, Long stockLotId) {
@@ -249,8 +265,6 @@ public class StockService {
             }
             return location.getId();
         }
-        return locationRepository.findByWarehouseIdAndLocationTypeAndDefaultForTypeTrue(warehouseId, fallbackType)
-                .map(InternalLocation::getId)
-                .orElseGet(() -> locationRepository.save(InternalLocation.defaultOf(warehouseId, fallbackType)).getId());
+        return locationRepository.defaultLocationId(warehouseId, fallbackType);
     }
 }

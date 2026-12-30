@@ -3,7 +3,7 @@ package com.valeerp.inventory.cyclecount;
 import com.valeerp.inventory.service.model.InventoryBookRefs;
 import com.valeerp.inventory.service.model.InventoryItem;
 import com.valeerp.inventory.service.repository.InventoryItemRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
+import com.valeerp.catalog.repository.ProductRepository;
 import com.valeerp.inventory.service.repository.WarehouseRepository;
 import com.valeerp.inventory.OperationType;
 import com.valeerp.inventory.StockService;
@@ -90,9 +90,7 @@ public class CycleCountService {
             if (!lineReq.productId().equals(quant.getProduct().getId())) {
                 throw new DomainException("El quant no pertenece al producto de la línea");
             }
-            int systemQty = lineReq.systemQuantity() != null
-                    ? lineReq.systemQuantity()
-                    : (quant.getQuantity() == null ? 0 : quant.getQuantity());
+            int systemQty = quant.getQuantity() == null ? 0 : quant.getQuantity();
             count.addLine(lineReq.productId(), quant.getId(), systemQty);
         }
         return toResponse(cycleCountRepository.save(count));
@@ -120,6 +118,7 @@ public class CycleCountService {
     @Transactional
     public CycleCountResponse complete(Long id) {
         CycleCount count = requireCount(id);
+        count.complete(Instant.now(clock));
         String reason = "Ajuste por conteo cíclico " + count.getCode();
         for (CycleCountLine line : count.mutableLines()) {
             line.assertCounted();
@@ -137,7 +136,6 @@ public class CycleCountService {
                     InventoryBookRefs.CYCLE_COUNT
             );
         }
-        count.complete(Instant.now(clock));
         return toResponse(cycleCountRepository.save(count));
     }
 

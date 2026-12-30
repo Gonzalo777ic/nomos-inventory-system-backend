@@ -17,7 +17,7 @@ public final class CycleCountDtos {
     public record CycleCountLineRequest(
             @NotNull Long productId,
             @NotNull Long inventoryItemId,
-            @NotNull @Min(0) Integer systemQuantity
+            @Min(0) Integer systemQuantity
     ) {
     }
 

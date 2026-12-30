@@ -1,5 +1,7 @@
 package com.valeerp.inventory.service.controller;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.inventory.WarehouseDtos.CreateWarehouseRequest;
 import com.valeerp.inventory.WarehouseDtos.UpdateWarehouseRequest;
 import com.valeerp.inventory.WarehouseDtos.WarehouseResponse;
@@ -31,7 +33,7 @@ public class WarehouseController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_SUPPLIER', 'ROLE_AUDITOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_SUPPLIER', 'ROLE_AUDITOR', 'ROLE_INVENTORY_MANAGER', 'ROLE_COMPRAS')")
     public List<WarehouseResponse> list(
             @RequestParam(required = false) Long companyId,
             @RequestParam(required = false) Long branchId) {
@@ -45,11 +47,12 @@ public class WarehouseController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_SUPPLIER', 'ROLE_AUDITOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_SUPPLIER', 'ROLE_AUDITOR', 'ROLE_INVENTORY_MANAGER', 'ROLE_COMPRAS')")
     public WarehouseResponse get(@PathVariable Long id) {
         return warehouseService.get(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_WAREHOUSE_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -57,6 +60,7 @@ public class WarehouseController {
         return warehouseService.create(request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_WAREHOUSE_WRITE)
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public WarehouseResponse update(@PathVariable Long id,
@@ -64,6 +68,7 @@ public class WarehouseController {
         return warehouseService.update(id, request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_WAREHOUSE_UNLINK)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")

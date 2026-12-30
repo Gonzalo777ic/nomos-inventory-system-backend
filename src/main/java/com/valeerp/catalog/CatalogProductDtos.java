@@ -1,5 +1,7 @@
 package com.valeerp.catalog;
 
+import com.valeerp.catalog.model.CostingMethod;
+import java.time.Instant;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -31,8 +33,8 @@ public final class CatalogProductDtos {
             MoneyDto standardCost,
             MoneyDto averageCost,
             MoneyDto valuationCost,
-            String imageUrl
-    ) {
+            String imageUrl,
+            Instant createdAt, String createdBy, Instant updatedAt, String updatedBy) {
     }
 
     public record CreateProductRequest(
@@ -81,8 +83,8 @@ public final class CatalogProductDtos {
             String sku,
             String barcode,
             String label,
-            List<AttributeValueDto> attributes
-    ) {
+            List<AttributeValueDto> attributes,
+            Instant createdAt, String createdBy, Instant updatedAt, String updatedBy) {
     }
 
     public record CreateVariantRequest(

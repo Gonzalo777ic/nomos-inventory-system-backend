@@ -1,12 +1,9 @@
 package com.valeerp.inventory.valuation;
 
-/**
- * Modos de valoración de inventario (estilo Odoo).
- * STUB LOCAL: no publica asientos ni llama a Contabilidad.
- */
+/** Modos de lectura de la valoración por coste promedio ponderado. */
 public enum InventoryValuationMode {
-    /** Valoración al cierre / reporte periódico a partir del on-hand × costo. */
+    /** Valor a una fecha de corte, reconstruido desde el libro de movimientos. */
     PERIODIC,
-    /** Valoración continua conceptual; este stub solo documenta el modo. */
+    /** Valor vigente del stock en mano y en tránsito. */
     PERPETUAL
 }

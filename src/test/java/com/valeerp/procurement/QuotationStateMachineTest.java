@@ -1,11 +1,11 @@
 package com.valeerp.procurement;
 
-import com.valeerp.inventory.service.model.Product;
-import com.valeerp.inventory.service.model.PurchaseOrder;
-import com.valeerp.inventory.service.model.Quotation;
-import com.valeerp.inventory.service.model.QuotationStatus;
-import com.valeerp.inventory.service.model.Supplier;
-import com.valeerp.catalog.CostingMethod;
+import com.valeerp.catalog.model.Product;
+import com.valeerp.procurement.model.PurchaseOrder;
+import com.valeerp.procurement.model.Quotation;
+import com.valeerp.procurement.model.QuotationStatus;
+import com.valeerp.procurement.model.Supplier;
+import com.valeerp.catalog.model.CostingMethod;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import org.junit.jupiter.api.Test;
@@ -55,9 +55,7 @@ class QuotationStateMachineTest {
     }
 
     private static Supplier supplier() {
-        Supplier supplier = new Supplier();
-        supplier.setName("Proveedor Demo");
-        supplier.setTaxId("20123456789");
+        Supplier supplier = Supplier.registered("Proveedor Demo", "20123456789", null, null, null, null);
         return supplier;
     }
 

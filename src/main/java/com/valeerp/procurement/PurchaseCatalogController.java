@@ -1,5 +1,7 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,9 +22,11 @@ import java.util.List;
 public class PurchaseCatalogController {
 
     private final PurchaseCatalogService catalog;
+    private final SupplierOnboarding onboarding;
 
-    public PurchaseCatalogController(PurchaseCatalogService catalog) {
+    public PurchaseCatalogController(PurchaseCatalogService catalog, SupplierOnboarding onboarding) {
         this.catalog = catalog;
+        this.onboarding = onboarding;
     }
 
     @GetMapping("/catalog")
@@ -35,55 +39,65 @@ public class PurchaseCatalogController {
                 WorldCatalog.currencies().toList(),
                 WorldCatalog.purchaseOrderTypes().toList(),
                 WorldCatalog.purchaseOrderSubtypes().toList(),
-                WorldCatalog.receptionMethods().toList()
+                WorldCatalog.receptionMethods().toList(),
+                onboarding.view()
         );
     }
 
     @GetMapping("/voucher-types")
     public List<NamedOption> voucherTypes() { return catalog.voucherTypes().stream().map(NamedOption::from).toList(); }
 
+    @RequiresPermission(WritePermission.PURCHASE_CATALOG_CREATE)
     @PostMapping("/voucher-types")
     public ResponseEntity<NamedOption> openVoucher(@RequestBody CodeName request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(NamedOption.from(catalog.openVoucher(request.code(), request.name())));
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_CATALOG_WRITE)
     @PutMapping("/voucher-types/{id}")
     public NamedOption renameVoucher(@PathVariable Long id, @RequestBody CodeName request) {
         return NamedOption.from(catalog.renameVoucher(id, request.code(), request.name()));
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_CATALOG_UNLINK)
     @PostMapping("/voucher-types/{id}/retire")
     public ResponseEntity<Void> retireVoucher(@PathVariable Long id) { catalog.retireVoucher(id); return ResponseEntity.noContent().build(); }
 
     @GetMapping("/payment-terms")
     public List<NamedOption> paymentTerms() { return catalog.paymentTerms().stream().map(NamedOption::from).toList(); }
 
+    @RequiresPermission(WritePermission.PURCHASE_CATALOG_CREATE)
     @PostMapping("/payment-terms")
     public ResponseEntity<NamedOption> openTerm(@RequestBody CodeName request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(NamedOption.from(catalog.openTerm(request.code(), request.name())));
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_CATALOG_WRITE)
     @PutMapping("/payment-terms/{id}")
     public NamedOption renameTerm(@PathVariable Long id, @RequestBody CodeName request) {
         return NamedOption.from(catalog.renameTerm(id, request.code(), request.name()));
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_CATALOG_UNLINK)
     @PostMapping("/payment-terms/{id}/retire")
     public ResponseEntity<Void> retireTerm(@PathVariable Long id) { catalog.retireTerm(id); return ResponseEntity.noContent().build(); }
 
     @GetMapping("/receipt-conditions")
     public List<NamedOption> receiptConditions() { return catalog.receiptConditions().stream().map(NamedOption::from).toList(); }
 
+    @RequiresPermission(WritePermission.PURCHASE_CATALOG_CREATE)
     @PostMapping("/receipt-conditions")
     public ResponseEntity<NamedOption> openReceiptCondition(@RequestBody CodeName request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(NamedOption.from(catalog.openReceiptCondition(request.code(), request.name())));
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_CATALOG_WRITE)
     @PutMapping("/receipt-conditions/{id}")
     public NamedOption renameReceiptCondition(@PathVariable Long id, @RequestBody CodeName request) {
         return NamedOption.from(catalog.renameReceiptCondition(id, request.code(), request.name()));
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_CATALOG_UNLINK)
     @PostMapping("/receipt-conditions/{id}/retire")
     public ResponseEntity<Void> retireReceiptCondition(@PathVariable Long id) { catalog.retireReceiptCondition(id); return ResponseEntity.noContent().build(); }
 
@@ -103,6 +117,7 @@ public class PurchaseCatalogController {
             List<WorldCatalog.Option> currencies,
             List<WorldCatalog.Option> orderTypes,
             List<WorldCatalog.Option> orderSubtypes,
-            List<WorldCatalog.Option> receptionMethods
+            List<WorldCatalog.Option> receptionMethods,
+            SupplierOnboarding.View supplierOnboarding
     ) {}
 }

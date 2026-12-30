@@ -1,9 +1,11 @@
 package com.valeerp.catalog;
 
-import com.valeerp.inventory.service.model.UnitOfMeasure;
-import com.valeerp.inventory.service.model.UomConversion;
-import com.valeerp.inventory.service.repository.UnitOfMeasureRepository;
-import com.valeerp.inventory.service.repository.UomConversionRepository;
+import com.valeerp.catalog.model.ConversionFactor;
+import com.valeerp.catalog.model.UomCategory;
+import com.valeerp.catalog.model.UnitOfMeasure;
+import com.valeerp.catalog.model.UomConversion;
+import com.valeerp.catalog.repository.UnitOfMeasureRepository;
+import com.valeerp.catalog.repository.UomConversionRepository;
 import com.valeerp.catalog.CatalogUomDtos.ConvertRequest;
 import com.valeerp.catalog.CatalogUomDtos.ConvertResponse;
 import com.valeerp.catalog.CatalogUomDtos.ConversionResponse;
@@ -141,7 +143,8 @@ public class CatalogUomService {
     }
 
     private UomResponse toUomResponse(UnitOfMeasure uom) {
-        return new UomResponse(uom.getId(), uom.getName(), uom.getAbbreviation(), uom.getCategory().name());
+        return new UomResponse(uom.getId(), uom.getName(), uom.getAbbreviation(), uom.getCategory().name(),
+                uom.getCreatedAt(), uom.getCreatedBy(), uom.getUpdatedAt(), uom.getUpdatedBy());
     }
 
     private ConversionResponse toConversionResponse(UomConversion conversion) {

@@ -71,4 +71,9 @@ public class BusinessUnit extends SoftDeletable {
     public String getName() {
         return name;
     }
+
+    @Override
+    protected Long declaredCompany() {
+        return legalEntityId;
+    }
 }

@@ -14,6 +14,10 @@ public interface WarehouseRepository extends JpaRepository<Warehouse, Long> {
 
     List<Warehouse> findByCompanyIdAndBranchIdOrderByCodeAsc(Long companyId, Long branchId);
 
+    List<Warehouse> findByCompanyIdAndDeletedAtIsNullOrderByCodeAsc(Long companyId);
+
+    boolean existsByBranchIdAndDeletedAtIsNull(Long branchId);
+
     Optional<Warehouse> findByCompanyIdAndCode(Long companyId, String code);
 
     @Query("select w from Warehouse w where w.companyId = :companyId and w.isMain = true")

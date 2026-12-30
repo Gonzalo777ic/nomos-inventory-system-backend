@@ -1,5 +1,7 @@
 package com.valeerp.catalog;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.catalog.CatalogProductDtos.CreateProductRequest;
 import com.valeerp.catalog.CatalogProductDtos.ProductResponse;
 import com.valeerp.catalog.CatalogProductDtos.UpdateProductRequest;
@@ -32,17 +34,18 @@ public class CatalogProductController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_SUPPLIER', 'ROLE_AUDITOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_SUPPLIER', 'ROLE_AUDITOR', 'ROLE_INVENTORY_MANAGER', 'ROLE_COMPRAS')")
     public List<ProductResponse> list() {
         return catalogProductService.listAll();
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_SUPPLIER', 'ROLE_AUDITOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_SUPPLIER', 'ROLE_AUDITOR', 'ROLE_INVENTORY_MANAGER', 'ROLE_COMPRAS')")
     public ProductResponse get(@PathVariable Long id) {
         return catalogProductService.get(id);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRODUCT_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -50,6 +53,7 @@ public class CatalogProductController {
         return catalogProductService.create(request);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRODUCT_WRITE)
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ProductResponse update(@PathVariable Long id,
@@ -57,6 +61,7 @@ public class CatalogProductController {
         return catalogProductService.update(id, request);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRODUCT_UNLINK)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")

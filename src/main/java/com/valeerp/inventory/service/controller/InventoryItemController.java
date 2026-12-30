@@ -1,5 +1,7 @@
 package com.valeerp.inventory.service.controller;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.inventory.QuantQueryService;
 import com.valeerp.inventory.StockDtos.OpenQuantRequest;
 import com.valeerp.inventory.StockDtos.QuantResponse;
@@ -41,17 +43,20 @@ public class InventoryItemController {
         return quantQueryService.totalStock(productId);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_STOCK_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public QuantResponse createItem(@Valid @RequestBody OpenQuantRequest request) {
         return quantQueryService.openEmpty(request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_STOCK_WRITE)
     @PutMapping("/{id}")
     public QuantResponse updateItem(@PathVariable Long id, @Valid @RequestBody UpdateQuantRequest request) {
         return quantQueryService.updateMetadata(id, request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_STOCK_UNLINK)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteItem(@PathVariable Long id) {

@@ -1,18 +1,20 @@
 package com.valeerp.catalog.seed;
 
-import com.valeerp.catalog.CostingMethod;
+import com.valeerp.catalog.model.CostingMethod;
+import com.valeerp.catalog.pricing.PriceChangeSource;
+import com.valeerp.catalog.pricing.PriceHistoryService;
 import com.valeerp.catalog.seed.CatalogSeedMasters.BrandDef;
 import com.valeerp.catalog.seed.CatalogSeedMasters.CategoryDef;
 import com.valeerp.catalog.seed.CatalogSeedMasters.UomDef;
 import com.valeerp.catalog.seed.CatalogSeedSkuCatalog.SkuSpec;
-import com.valeerp.inventory.service.model.Brand;
-import com.valeerp.inventory.service.model.Category;
-import com.valeerp.inventory.service.model.Product;
-import com.valeerp.inventory.service.model.UnitOfMeasure;
-import com.valeerp.inventory.service.repository.BrandRepository;
-import com.valeerp.inventory.service.repository.CategoryRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
-import com.valeerp.inventory.service.repository.UnitOfMeasureRepository;
+import com.valeerp.catalog.model.Brand;
+import com.valeerp.catalog.model.Category;
+import com.valeerp.catalog.model.Product;
+import com.valeerp.catalog.model.UnitOfMeasure;
+import com.valeerp.catalog.repository.BrandRepository;
+import com.valeerp.catalog.repository.CategoryRepository;
+import com.valeerp.catalog.repository.ProductRepository;
+import com.valeerp.catalog.repository.UnitOfMeasureRepository;
 import com.valeerp.kernel.Money;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,11 +43,14 @@ public class CatalogDemoSeeder implements ApplicationRunner {
     private final CategoryRepository categoryRepository;
     private final UnitOfMeasureRepository uomRepository;
     private final ProductRepository productRepository;
+    private final PriceHistoryService priceHistoryService;
 
     public CatalogDemoSeeder(BrandRepository brandRepository,
                              CategoryRepository categoryRepository,
                              UnitOfMeasureRepository uomRepository,
-                             ProductRepository productRepository) {
+                             ProductRepository productRepository,
+                             PriceHistoryService priceHistoryService) {
+        this.priceHistoryService = priceHistoryService;
         this.brandRepository = brandRepository;
         this.categoryRepository = categoryRepository;
         this.uomRepository = uomRepository;
@@ -85,7 +90,7 @@ public class CatalogDemoSeeder implements ApplicationRunner {
                     CostingMethod.STANDARD,
                     Money.zero(listPrice.currency())
             );
-            productRepository.save(product);
+            priceHistoryService.recordChange(productRepository.save(product), null, PriceChangeSource.INITIAL);
             created++;
         }
         log.info("CatalogDemoSeeder: SKUs nuevos={}, total productos={}", created, productRepository.count());

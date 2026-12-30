@@ -1,5 +1,7 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.procurement.QuotationDtos.ConvertResponse;
 import com.valeerp.procurement.QuotationDtos.CreateRequest;
 import com.valeerp.procurement.QuotationDtos.QuotationResponse;
@@ -39,42 +41,50 @@ public class QuotationController {
         return quotationService.get(id);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_QUOTATION_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public QuotationResponse create(@Valid @RequestBody CreateRequest request) {
         return quotationService.create(request);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_QUOTATION_WRITE)
     @PutMapping("/{id}")
     public QuotationResponse updateDraft(@PathVariable Long id, @Valid @RequestBody UpdateDraftRequest request) {
         return quotationService.updateDraft(id, request);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_QUOTATION_WRITE)
     @PostMapping("/{id}/send")
     public QuotationResponse send(@PathVariable Long id) {
         return quotationService.send(id);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_QUOTATION_WRITE)
     @PostMapping("/{id}/cancel")
     public QuotationResponse cancel(@PathVariable Long id) {
         return quotationService.cancel(id);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_QUOTATION_RESPONSE_WRITE)
     @PostMapping("/{id}/respond")
     public QuotationResponse respond(@PathVariable Long id) {
         return quotationService.markResponded(id);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_QUOTATION_WRITE)
     @PostMapping("/{id}/accept")
     public QuotationResponse accept(@PathVariable Long id) {
         return quotationService.accept(id);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_QUOTATION_WRITE)
     @PostMapping("/{id}/reject")
     public QuotationResponse reject(@PathVariable Long id) {
         return quotationService.reject(id);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_QUOTATION_WRITE)
     @PutMapping("/{id}/details/{detailId}/link-product/{productId}")
     public QuotationResponse linkProduct(@PathVariable Long id,
                                          @PathVariable Long detailId,
@@ -82,6 +92,7 @@ public class QuotationController {
         return quotationService.linkProduct(id, detailId, productId);
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_ORDER_CREATE)
     @PostMapping("/{id}/convert-to-order")
     public ConvertResponse convert(@PathVariable Long id) {
         return quotationService.convert(id);

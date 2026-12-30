@@ -19,4 +19,24 @@ public interface InternalLocationRepository extends JpaRepository<InternalLocati
     boolean existsByWarehouseIdAndCodeAndIdNot(Long warehouseId, String code, Long id);
 
     long countByWarehouseId(Long warehouseId);
+
+    /** Ubicación por defecto del tipo; adopta una existente antes de crear otra. */
+    default Long defaultLocationId(Long warehouseId, InternalLocationType type) {
+        Optional<InternalLocation> current = findByWarehouseIdAndLocationTypeAndDefaultForTypeTrue(warehouseId, type);
+        if (current.isPresent()) {
+            return current.get().getId();
+        }
+        for (InternalLocation location : findByWarehouseIdOrderByLocationTypeAscCodeAsc(warehouseId)) {
+            if (location.getLocationType() == type) {
+                location.markDefault();
+                return save(location).getId();
+            }
+        }
+        InternalLocation created = InternalLocation.defaultOf(warehouseId, type);
+        int suffix = 1;
+        while (existsByWarehouseIdAndCode(warehouseId, created.getCode())) {
+            created.rename(type.name() + "-" + suffix++, created.getName());
+        }
+        return save(created).getId();
+    }
 }

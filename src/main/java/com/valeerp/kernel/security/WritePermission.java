@@ -1,0 +1,145 @@
+package com.valeerp.kernel.security;
+
+import java.util.Set;
+
+/**
+ * Permisos ACL {@code app.model.action} que protegen los endpoints de escritura.
+ * Los roles asociados permiten operar mientras identidad siembra los códigos.
+ */
+public enum WritePermission {
+
+    CATALOG_ATTRIBUTE_CREATE("catalog.attribute.create", "ROLE_ADMIN"),
+    CATALOG_ATTRIBUTE_UNLINK("catalog.attribute.unlink", "ROLE_ADMIN"),
+    CATALOG_ATTRIBUTE_WRITE("catalog.attribute.write", "ROLE_ADMIN"),
+    CATALOG_BRAND_CREATE("catalog.brand.create", "ROLE_ADMIN"),
+    CATALOG_BRAND_UNLINK("catalog.brand.unlink", "ROLE_ADMIN"),
+    CATALOG_BRAND_WRITE("catalog.brand.write", "ROLE_ADMIN"),
+    CATALOG_CATEGORY_CREATE("catalog.category.create", "ROLE_ADMIN"),
+    CATALOG_CATEGORY_UNLINK("catalog.category.unlink", "ROLE_ADMIN"),
+    CATALOG_CATEGORY_WRITE("catalog.category.write", "ROLE_ADMIN"),
+    CATALOG_PRICE_WRITE("catalog.price.write", "ROLE_ADMIN"),
+    CATALOG_PRICE_LIST_CREATE("catalog.price_list.create", "ROLE_ADMIN"),
+    CATALOG_PRICE_LIST_READ("catalog.price_list.read", "ROLE_ADMIN", "ROLE_VENDOR"),
+    CATALOG_PRICE_LIST_UNLINK("catalog.price_list.unlink", "ROLE_ADMIN"),
+    CATALOG_PRICE_LIST_WRITE("catalog.price_list.write", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_CREATE("catalog.product.create", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_UNLINK("catalog.product.unlink", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_WRITE("catalog.product.write", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_ATTRIBUTE_CREATE("catalog.product_attribute.create", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_ATTRIBUTE_UNLINK("catalog.product_attribute.unlink", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_ATTRIBUTE_WRITE("catalog.product_attribute.write", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_MEDIA_CREATE("catalog.product_media.create", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_MEDIA_UNLINK("catalog.product_media.unlink", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_MEDIA_WRITE("catalog.product_media.write", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_SUPPLIER_CREATE("catalog.product_supplier.create", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_SUPPLIER_UNLINK("catalog.product_supplier.unlink", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_SUPPLIER_WRITE("catalog.product_supplier.write", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_VARIANT_CREATE("catalog.product_variant.create", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_VARIANT_UNLINK("catalog.product_variant.unlink", "ROLE_ADMIN"),
+    CATALOG_PRODUCT_VARIANT_WRITE("catalog.product_variant.write", "ROLE_ADMIN"),
+    CATALOG_UOM_CREATE("catalog.uom.create", "ROLE_ADMIN"),
+    CATALOG_UOM_READ("catalog.uom.read", "ROLE_ADMIN", "ROLE_SUPPLIER", "ROLE_VENDOR"),
+    CATALOG_UOM_UNLINK("catalog.uom.unlink", "ROLE_ADMIN"),
+    CATALOG_UOM_WRITE("catalog.uom.write", "ROLE_ADMIN"),
+    INVENTORY_ALERT_WRITE("inventory.alert.write", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_BOM_CREATE("inventory.bom.create", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_BOM_READ("inventory.bom.read", "ROLE_ADMIN", "ROLE_AUDITOR", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_BOM_UNLINK("inventory.bom.unlink", "ROLE_ADMIN"),
+    INVENTORY_BOM_WRITE("inventory.bom.write", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_BRANCH_CREATE("inventory.branch.create", "ROLE_ADMIN"),
+    INVENTORY_BRANCH_UNLINK("inventory.branch.unlink", "ROLE_ADMIN"),
+    INVENTORY_BRANCH_WRITE("inventory.branch.write", "ROLE_ADMIN"),
+    INVENTORY_CYCLE_COUNT_CREATE("inventory.cycle_count.create", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_CYCLE_COUNT_WRITE("inventory.cycle_count.write", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_LOCATION_CREATE("inventory.location.create", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_LOCATION_UNLINK("inventory.location.unlink", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_LOCATION_WRITE("inventory.location.write", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_LOT_UNLINK("inventory.lot.unlink", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_LOT_WRITE("inventory.lot.write", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_MANUFACTURING_ORDER_CREATE("inventory.manufacturing_order.create", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_MANUFACTURING_ORDER_WRITE("inventory.manufacturing_order.write", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_MOVEMENT_CREATE("inventory.movement.create", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_OUTBOX_WRITE("inventory.outbox.write", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER"),
+    INVENTORY_PICKING_CREATE("inventory.picking.create", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_PICKING_WRITE("inventory.picking.write", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_REORDER_RULE_CREATE("inventory.reorder_rule.create", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER"),
+    INVENTORY_REORDER_RULE_UNLINK("inventory.reorder_rule.unlink", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER"),
+    INVENTORY_REORDER_RULE_WRITE("inventory.reorder_rule.write", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER"),
+    INVENTORY_REPLENISHMENT_READ("inventory.replenishment.read", "ROLE_ADMIN", "ROLE_AUDITOR", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_STOCK_CREATE("inventory.stock.create", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_STOCK_UNLINK("inventory.stock.unlink", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_STOCK_WRITE("inventory.stock.write", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_TRANSFER_CREATE("inventory.transfer.create", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_TRANSFER_WRITE("inventory.transfer.write", "ROLE_ADMIN", "ROLE_INVENTORY_MANAGER", "ROLE_VENDOR"),
+    INVENTORY_WAREHOUSE_CREATE("inventory.warehouse.create", "ROLE_ADMIN"),
+    INVENTORY_WAREHOUSE_UNLINK("inventory.warehouse.unlink", "ROLE_ADMIN"),
+    INVENTORY_WAREHOUSE_WRITE("inventory.warehouse.write", "ROLE_ADMIN"),
+    PURCHASE_APPROVAL_WRITE("purchase.approval.write", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_APPROVAL_LEVEL_CREATE("purchase.approval_level.create", "ROLE_ADMIN"),
+    PURCHASE_APPROVAL_LEVEL_UNLINK("purchase.approval_level.unlink", "ROLE_ADMIN"),
+    PURCHASE_APPROVAL_LEVEL_WRITE("purchase.approval_level.write", "ROLE_ADMIN"),
+    PURCHASE_BUSINESS_UNIT_CREATE("purchase.business_unit.create", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_BUSINESS_UNIT_UNLINK("purchase.business_unit.unlink", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_BUSINESS_UNIT_WRITE("purchase.business_unit.write", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_CATALOG_CREATE("purchase.catalog.create", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_CATALOG_UNLINK("purchase.catalog.unlink", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_CATALOG_WRITE("purchase.catalog.write", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_FRAMEWORK_AGREEMENT_CREATE("purchase.framework_agreement.create", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_FRAMEWORK_AGREEMENT_UNLINK("purchase.framework_agreement.unlink", "ROLE_ADMIN"),
+    PURCHASE_FRAMEWORK_AGREEMENT_WRITE("purchase.framework_agreement.write", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_LANDED_COST_CREATE("purchase.landed_cost.create", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_LANDED_COST_WRITE("purchase.landed_cost.write", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_ORDER_CREATE("purchase.order.create", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_ORDER_UNLINK("purchase.order.unlink", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_ORDER_WRITE("purchase.order.write", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_ORDER_LINE_CREATE("purchase.order_line.create", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_ORDER_LINE_UNLINK("purchase.order_line.unlink", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_ORDER_LINE_WRITE("purchase.order_line.write", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_ORDER_STATUS_WRITE("purchase.order_status.write", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_SUPPLIER", "ROLE_VENDOR"),
+    PURCHASE_QUOTATION_CREATE("purchase.quotation.create", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_QUOTATION_READ("purchase.quotation.read", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_VENDOR"),
+    PURCHASE_QUOTATION_WRITE("purchase.quotation.write", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_QUOTATION_RESPONSE_WRITE("purchase.quotation_response.write", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_SUPPLIER"),
+    PURCHASE_RECEIPT_CREATE("purchase.receipt.create", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_VENDOR"),
+    PURCHASE_REQUIREMENT_CREATE("purchase.requirement.create", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_INVENTORY_MANAGER"),
+    PURCHASE_REQUIREMENT_WRITE("purchase.requirement.write", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_INVENTORY_MANAGER"),
+    PURCHASE_SUPPLIER_CREATE("purchase.supplier.create", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_INVENTORY_MANAGER"),
+    PURCHASE_SUPPLIER_UNLINK("purchase.supplier.unlink", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_INVENTORY_MANAGER"),
+    PURCHASE_SUPPLIER_WRITE("purchase.supplier.write", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_INVENTORY_MANAGER"),
+    PURCHASE_SUPPLIER_ACCOUNT_WRITE("purchase.supplier_account.write", "ROLE_ADMIN"),
+    PURCHASE_SUPPLIER_FILE_CREATE("purchase.supplier_file.create", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_SUPPLIER_FILE_UNLINK("purchase.supplier_file.unlink", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_VENDOR_BILL_CREATE("purchase.vendor_bill.create", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_VENDOR_BILL_WRITE("purchase.vendor_bill.write", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_VENDOR_RETURN_CREATE("purchase.vendor_return.create", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    PURCHASE_VENDOR_RETURN_WRITE("purchase.vendor_return.write", "ROLE_ADMIN", "ROLE_COMPRAS"),
+    CATALOG_PRODUCT_READ("catalog.product.read", "ROLE_ADMIN", "ROLE_VENDOR", "ROLE_AUDITOR",
+            "ROLE_INVENTORY_MANAGER", "ROLE_COMPRAS"),
+    INVENTORY_STOCK_READ("inventory.stock.read", "ROLE_ADMIN", "ROLE_VENDOR", "ROLE_INVENTORY_MANAGER",
+            "ROLE_AUDITOR"),
+    PURCHASE_SUPPLIER_READ("purchase.supplier.read", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_INVENTORY_MANAGER",
+            "ROLE_VENDOR", "ROLE_AUDITOR"),
+    PURCHASE_ORDER_READ("purchase.order.read", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_VENDOR", "ROLE_AUDITOR"),
+    PURCHASE_VENDOR_BILL_READ("purchase.vendor_bill.read", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_VENDOR",
+            "ROLE_AUDITOR"),
+    PURCHASE_COLLABORATION_READ("purchase.collaboration.read", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_VENDOR",
+            "ROLE_AUDITOR"),
+    PURCHASE_COLLABORATION_CREATE("purchase.collaboration.create", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_VENDOR"),
+    PURCHASE_COLLABORATION_UNLINK("purchase.collaboration.unlink", "ROLE_ADMIN", "ROLE_COMPRAS", "ROLE_VENDOR");
+
+    private final String code;
+    private final Set<String> roles;
+
+    WritePermission(String code, String... roles) {
+        this.code = code;
+        this.roles = Set.of(roles);
+    }
+
+    public String code() {
+        return code;
+    }
+
+    public Set<String> roles() {
+        return roles;
+    }
+}

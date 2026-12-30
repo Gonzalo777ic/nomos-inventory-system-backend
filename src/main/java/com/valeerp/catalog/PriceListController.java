@@ -1,5 +1,7 @@
 package com.valeerp.catalog;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.catalog.PriceListDtos.CreatePriceListRequest;
 import com.valeerp.catalog.PriceListDtos.CreatePriceRuleRequest;
 import com.valeerp.catalog.PriceListDtos.PriceListItemResponse;
@@ -45,6 +47,7 @@ public class PriceListController {
         return priceListService.get(id);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRICE_LIST_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -52,6 +55,7 @@ public class PriceListController {
         return priceListService.create(request);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRICE_LIST_UNLINK)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -65,6 +69,7 @@ public class PriceListController {
         return priceListService.listItems(id);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRICE_LIST_WRITE)
     @PutMapping("/{id}/items")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public PriceListItemResponse upsertItem(@PathVariable Long id,
@@ -78,6 +83,7 @@ public class PriceListController {
         return priceListService.listRules(id);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRICE_LIST_WRITE)
     @PostMapping("/{id}/rules")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -86,6 +92,7 @@ public class PriceListController {
         return priceListService.createRule(id, request);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRICE_LIST_WRITE)
     @DeleteMapping("/{id}/rules/{ruleId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -93,6 +100,7 @@ public class PriceListController {
         priceListService.retireRule(id, ruleId);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRICE_LIST_READ)
     @PostMapping("/resolve")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR')")
     public ResolvedPriceResponse resolve(@Valid @RequestBody ResolvePriceRequest request) {

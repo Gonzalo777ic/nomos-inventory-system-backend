@@ -1,5 +1,7 @@
 package com.valeerp.inventory.service.model;
 
+import com.valeerp.catalog.model.Product;
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -21,7 +23,7 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "alerts")
-public class Alert {
+public class Alert extends CompanyScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -1,9 +1,9 @@
 package com.valeerp.inventory;
 
 import com.valeerp.inventory.service.model.InventoryItem;
-import com.valeerp.inventory.service.model.Product;
+import com.valeerp.catalog.model.Product;
 import com.valeerp.inventory.service.model.Warehouse;
-import com.valeerp.catalog.CostingMethod;
+import com.valeerp.catalog.model.CostingMethod;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import org.junit.jupiter.api.Test;

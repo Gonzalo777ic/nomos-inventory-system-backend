@@ -1,5 +1,7 @@
 package com.valeerp.catalog;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.catalog.CatalogUomDtos.ConvertRequest;
 import com.valeerp.catalog.CatalogUomDtos.ConvertResponse;
 import com.valeerp.catalog.CatalogUomDtos.ConversionResponse;
@@ -43,6 +45,7 @@ public class CatalogUomController {
         return catalogUomService.getUnit(id);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_UOM_CREATE)
     @PostMapping("/api/catalog/units-of-measure")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -50,12 +53,14 @@ public class CatalogUomController {
         return catalogUomService.createUnit(request);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_UOM_WRITE)
     @PutMapping("/api/catalog/units-of-measure/{id}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public UomResponse updateUnit(@PathVariable Long id, @Valid @RequestBody UpdateUomRequest request) {
         return catalogUomService.updateUnit(id, request);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_UOM_UNLINK)
     @DeleteMapping("/api/catalog/units-of-measure/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -69,6 +74,7 @@ public class CatalogUomController {
         return catalogUomService.listConversions();
     }
 
+    @RequiresPermission(WritePermission.CATALOG_UOM_CREATE)
     @PostMapping("/api/catalog/uom-conversions")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -76,6 +82,7 @@ public class CatalogUomController {
         return catalogUomService.createConversion(request);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_UOM_WRITE)
     @PutMapping("/api/catalog/uom-conversions/{id}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ConversionResponse updateConversion(@PathVariable Long id,
@@ -83,6 +90,7 @@ public class CatalogUomController {
         return catalogUomService.updateConversion(id, request);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_UOM_UNLINK)
     @DeleteMapping("/api/catalog/uom-conversions/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -90,6 +98,7 @@ public class CatalogUomController {
         catalogUomService.retireConversion(id);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_UOM_READ)
     @PostMapping("/api/catalog/uom-conversions/convert")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_SUPPLIER')")
     public ConvertResponse convert(@Valid @RequestBody ConvertRequest request) {

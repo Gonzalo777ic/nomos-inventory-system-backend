@@ -8,15 +8,13 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 
 /**
  * Regla de reabastecimiento min/max por producto y almacén. Maestro con soft-delete.
+ * Unicidad solo entre reglas vigentes mediante un índice parcial de las migraciones Flyway.
  */
 @Entity
-@Table(name = "reorder_rules", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_reorder_product_warehouse", columnNames = {"product_id", "warehouse_id"})
-})
+@Table(name = "reorder_rules")
 public class ReorderRule extends SoftDeletable {
 
     @Id

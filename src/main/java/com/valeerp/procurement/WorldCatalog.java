@@ -1,5 +1,11 @@
 package com.valeerp.procurement;
 
+import com.valeerp.procurement.model.PurchaseOrderSubtype;
+import com.valeerp.procurement.model.PurchaseOrderType;
+import com.valeerp.procurement.model.PurchaseReceptionMethod;
+import com.valeerp.procurement.model.StreetType;
+import com.valeerp.procurement.model.SupplierDocumentKind;
+import com.valeerp.procurement.model.SupplierStanding;
 import java.text.Collator;
 import java.util.Arrays;
 import java.util.Currency;

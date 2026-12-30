@@ -1,5 +1,6 @@
 package com.valeerp.catalog;
 
+import java.time.Instant;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -14,8 +15,8 @@ public final class CatalogUomDtos {
             Long id,
             String name,
             String abbreviation,
-            String category
-    ) {
+            String category,
+            Instant createdAt, String createdBy, Instant updatedAt, String updatedBy) {
     }
 
     public record CreateUomRequest(

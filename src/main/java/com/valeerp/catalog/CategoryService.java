@@ -1,7 +1,7 @@
 package com.valeerp.catalog;
 
-import com.valeerp.inventory.service.model.Category;
-import com.valeerp.inventory.service.repository.CategoryRepository;
+import com.valeerp.catalog.model.Category;
+import com.valeerp.catalog.repository.CategoryRepository;
 import com.valeerp.catalog.CategoryDtos.CategoryResponse;
 import com.valeerp.catalog.CategoryDtos.CreateCategoryRequest;
 import com.valeerp.catalog.CategoryDtos.UpdateCategoryRequest;
@@ -55,7 +55,7 @@ public class CategoryService {
             require(request.parentId());
         }
         Category category = Category.create(request.name(), request.description(), request.parentId());
-        return toResponse(categoryRepository.save(category));
+        return toResponse(categoryRepository.saveAndFlush(category));
     }
 
     @Transactional
@@ -70,7 +70,7 @@ public class CategoryService {
         }
         category.rename(request.name(), request.description());
         category.moveUnder(request.parentId());
-        return toResponse(categoryRepository.save(category));
+        return toResponse(categoryRepository.saveAndFlush(category));
     }
 
     @Transactional
@@ -111,6 +111,7 @@ public class CategoryService {
                 category.getDescription(),
                 category.getParentId(),
                 category.isRoot()
-        );
+        ,
+                category.getCreatedAt(), category.getCreatedBy(), category.getUpdatedAt(), category.getUpdatedBy());
     }
 }

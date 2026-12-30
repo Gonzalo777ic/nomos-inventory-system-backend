@@ -46,7 +46,8 @@ public final class BomDtos {
             int outputQuantity,
             BomStatus status,
             String notes,
-            List<LineResponse> lines
+            List<LineResponse> lines,
+            java.time.Instant createdAt, String createdBy, java.time.Instant updatedAt, String updatedBy
     ) {
     }
 

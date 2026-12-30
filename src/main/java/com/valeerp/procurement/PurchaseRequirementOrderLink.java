@@ -1,5 +1,6 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,7 +23,7 @@ import java.time.Instant;
         name = "purchase_requirement_orders",
         uniqueConstraints = @UniqueConstraint(name = "ux_requirement_order", columnNames = {"requirement_id", "purchase_order_id"})
 )
-public class PurchaseRequirementOrderLink {
+public class PurchaseRequirementOrderLink extends CompanyScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

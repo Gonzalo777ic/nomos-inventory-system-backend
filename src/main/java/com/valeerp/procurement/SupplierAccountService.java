@@ -31,7 +31,7 @@ public class SupplierAccountService {
         if (userId == null || username == null || username.isBlank()) {
             throw new DomainException("La cuenta de abastecimiento exige usuario");
         }
-        SupplierAccount account = repository.findAnyByUserId(userId).orElseGet(SupplierAccount::new);
+        SupplierAccount account = repository.findAnyByUserId(userId, com.valeerp.kernel.company.CompanyContext.current()).orElseGet(SupplierAccount::new);
         if (account.isRetired()) {
             account.restore();
         }

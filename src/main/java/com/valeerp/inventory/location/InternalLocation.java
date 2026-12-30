@@ -10,15 +10,12 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 
 /**
  * Ubicación interna de un almacén (stock, input, output, scrap). Maestro con soft-delete.
  */
 @Entity
-@Table(name = "internal_locations", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_internal_location_wh_code", columnNames = {"warehouse_id", "code"})
-})
+@Table(name = "internal_locations")
 public class InternalLocation extends SoftDeletable {
 
     @Id

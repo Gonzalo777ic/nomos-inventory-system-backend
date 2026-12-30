@@ -1,9 +1,9 @@
 package com.valeerp.mrp;
 
-import com.valeerp.catalog.ProductType;
-import com.valeerp.inventory.service.model.Product;
-import com.valeerp.inventory.service.repository.InventoryItemRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
+import com.valeerp.catalog.model.ProductType;
+import com.valeerp.catalog.model.Product;
+import com.valeerp.integration.InventoryLookupPort;
+import com.valeerp.catalog.repository.ProductRepository;
 import com.valeerp.mrp.MrpFinishedProductDtos.FinishedProductListResponse;
 import com.valeerp.mrp.MrpFinishedProductDtos.FinishedProductResponse;
 import org.springframework.stereotype.Service;
@@ -20,14 +20,14 @@ public class MrpFinishedProductService {
 
     private final ProductRepository productRepository;
     private final BomRepository bomRepository;
-    private final InventoryItemRepository inventoryItemRepository;
+    private final InventoryLookupPort inventory;
 
     public MrpFinishedProductService(ProductRepository productRepository,
                                      BomRepository bomRepository,
-                                     InventoryItemRepository inventoryItemRepository) {
+                                     InventoryLookupPort inventory) {
         this.productRepository = productRepository;
         this.bomRepository = bomRepository;
-        this.inventoryItemRepository = inventoryItemRepository;
+        this.inventory = inventory;
     }
 
     @Transactional(readOnly = true)
@@ -48,7 +48,7 @@ public class MrpFinishedProductService {
                 BillOfMaterials withLines = bomRepository.findByIdWithLines(active.getId()).orElse(active);
                 componentCount = withLines.getLines().size();
             }
-            Integer onHand = inventoryItemRepository.calculateTotalStockByProductId(product.getId());
+            Integer onHand = inventory.onHand(product.getId());
             rows.add(new FinishedProductResponse(
                     product.getId(),
                     product.getSku(),

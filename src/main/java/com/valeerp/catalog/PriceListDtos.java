@@ -1,5 +1,7 @@
 package com.valeerp.catalog;
 
+import com.valeerp.catalog.model.PriceListKind;
+import java.time.Instant;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -15,8 +17,8 @@ public final class PriceListDtos {
             String code,
             String name,
             PriceListKind kind,
-            String currencyCode
-    ) {
+            String currencyCode,
+            Instant createdAt, String createdBy, Instant updatedAt, String updatedBy) {
     }
 
     public record CreatePriceListRequest(

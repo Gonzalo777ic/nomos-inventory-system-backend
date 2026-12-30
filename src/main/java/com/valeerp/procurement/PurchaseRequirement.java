@@ -1,6 +1,8 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.kernel.DomainException;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -9,9 +11,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Requerimiento de compra. Libro: se anula por estado; no se borra.
@@ -19,7 +26,7 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "purchase_requirements")
-public class PurchaseRequirement {
+public class PurchaseRequirement extends CompanyScopedEntity {
 
     public static final int REQUESTER_MAX = 120;
 
@@ -56,7 +63,23 @@ public class PurchaseRequirement {
     @Column(name = "cancel_reason", length = 250)
     private String cancelReason;
 
+    @OneToMany(mappedBy = "requirement", cascade = CascadeType.ALL)
+    @OrderBy("id ASC")
+    private List<PurchaseRequirementLine> lines = new ArrayList<>();
+
     protected PurchaseRequirement() {
+    }
+
+    public void addLine(Long productId, Integer quantity, Long reorderRuleId) {
+        ensureMutable();
+        if (reorderRuleId != null && lines.stream().anyMatch(line -> reorderRuleId.equals(line.getReorderRuleId()))) {
+            throw new DomainException("La sugerencia de reabastecimiento está repetida");
+        }
+        lines.add(PurchaseRequirementLine.of(this, productId, quantity, reorderRuleId));
+    }
+
+    public List<PurchaseRequirementLine> getLines() {
+        return Collections.unmodifiableList(lines);
     }
 
     public static PurchaseRequirement draft(
@@ -169,5 +192,10 @@ public class PurchaseRequirement {
 
     public String getCancelReason() {
         return cancelReason;
+    }
+
+    @Override
+    protected Long declaredCompany() {
+        return legalEntityId;
     }
 }

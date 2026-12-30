@@ -13,21 +13,21 @@ import com.valeerp.inventory.location.InternalLocationService;
 import com.valeerp.inventory.picking.Picking;
 import com.valeerp.inventory.picking.PickingRepository;
 import com.valeerp.inventory.service.model.InventoryBookRefs;
-import com.valeerp.inventory.service.model.Product;
-import com.valeerp.inventory.service.model.ProductSupplier;
-import com.valeerp.inventory.service.model.Supplier;
+import com.valeerp.catalog.model.Product;
+import com.valeerp.procurement.model.ProductSupplier;
+import com.valeerp.procurement.model.Supplier;
 import com.valeerp.inventory.service.model.Warehouse;
-import com.valeerp.inventory.service.model.UnitOfMeasure;
 import com.valeerp.inventory.service.repository.InventoryMovementRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
-import com.valeerp.inventory.service.repository.ProductSupplierRepository;
-import com.valeerp.inventory.service.repository.SupplierRepository;
-import com.valeerp.inventory.service.repository.UnitOfMeasureRepository;
+import com.valeerp.catalog.repository.ProductRepository;
+import com.valeerp.procurement.repository.ProductSupplierRepository;
+import com.valeerp.procurement.repository.SupplierRepository;
 import com.valeerp.inventory.service.repository.WarehouseRepository;
 import com.valeerp.kernel.Money;
-import com.valeerp.production.ProductionCycle;
-import com.valeerp.production.ProductionOrder;
-import com.valeerp.production.ProductionOrderRepository;
+import com.valeerp.mrp.BillOfMaterials;
+import com.valeerp.mrp.BomRepository;
+import com.valeerp.mrp.ManufacturingContext;
+import com.valeerp.mrp.ManufacturingOrder;
+import com.valeerp.mrp.ManufacturingOrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -42,6 +42,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -60,10 +61,10 @@ public class InventoryDemoSeeder implements ApplicationRunner {
     private final WarehouseRepository warehouseRepository;
     private final ProductRepository productRepository;
     private final ProductSupplierRepository productSupplierRepository;
-    private final UnitOfMeasureRepository unitOfMeasureRepository;
     private final InventoryMovementRepository movementRepository;
     private final PickingRepository pickingRepository;
-    private final ProductionOrderRepository productionOrderRepository;
+    private final ManufacturingOrderRepository manufacturingOrderRepository;
+    private final BomRepository bomRepository;
     private final InternalLocationService locationService;
     private final StockService stockService;
     private final Clock clock;
@@ -73,10 +74,10 @@ public class InventoryDemoSeeder implements ApplicationRunner {
                                WarehouseRepository warehouseRepository,
                                ProductRepository productRepository,
                                ProductSupplierRepository productSupplierRepository,
-                               UnitOfMeasureRepository unitOfMeasureRepository,
                                InventoryMovementRepository movementRepository,
                                PickingRepository pickingRepository,
-                               ProductionOrderRepository productionOrderRepository,
+                               ManufacturingOrderRepository manufacturingOrderRepository,
+                               BomRepository bomRepository,
                                InternalLocationService locationService,
                                StockService stockService,
                                Clock clock) {
@@ -85,10 +86,10 @@ public class InventoryDemoSeeder implements ApplicationRunner {
         this.warehouseRepository = warehouseRepository;
         this.productRepository = productRepository;
         this.productSupplierRepository = productSupplierRepository;
-        this.unitOfMeasureRepository = unitOfMeasureRepository;
         this.movementRepository = movementRepository;
         this.pickingRepository = pickingRepository;
-        this.productionOrderRepository = productionOrderRepository;
+        this.manufacturingOrderRepository = manufacturingOrderRepository;
+        this.bomRepository = bomRepository;
         this.locationService = locationService;
         this.stockService = stockService;
         this.clock = clock;
@@ -107,7 +108,7 @@ public class InventoryDemoSeeder implements ApplicationRunner {
         int links = seedProductSuppliers(suppliers);
         int stockMoves = seedStock(warehouses);
         int pickings = seedPickings(warehouses);
-        int orders = seedProduction();
+        int orders = seedProduction(warehouses);
         log.info("InventoryDemoSeeder listo: suppliers={}, warehouses={}, productLinks={}, stockMoves={}, pickings={}, production={}",
                 suppliers.size(), warehouses.size(), links, stockMoves, pickings, orders);
     }
@@ -235,42 +236,38 @@ public class InventoryDemoSeeder implements ApplicationRunner {
         return created;
     }
 
-    private int seedProduction() {
-        boolean already = productionOrderRepository.findAll().stream()
-                .anyMatch(o -> o.getObservations() != null
-                        && o.getObservations().startsWith(InventoryDemoSeedData.PRODUCTION_MARKER));
-        if (already) {
+    private int seedProduction(Map<String, Warehouse> warehouses) {
+        Warehouse warehouse = warehouses.values().stream()
+                .filter(Warehouse::isMain)
+                .findAny()
+                .orElse(null);
+        if (warehouse == null) {
             return 0;
         }
         Instant when = Instant.now(clock);
         int created = 0;
         for (ProductionDef def : InventoryDemoSeedData.productionOrders()) {
-            ProductionOrder order = ProductionOrder.draft(
-                    properties.getCompanyId(),
-                    ProductionCycle.require(def.cycle()),
-                    def.clientId(),
-                    def.observations(),
-                    when
-            );
             for (ProductionLineDef line : def.lines()) {
                 Product product = productRepository.findBySku(line.sku().toUpperCase()).orElse(null);
                 if (product == null) {
                     continue;
                 }
-                String uomName = unitOfMeasureRepository.findById(product.getUnitOfMeasureId())
-                        .map(UnitOfMeasure::getName)
-                        .orElse("Unidad");
-                order.addProduct(
+                String code = InventoryDemoSeedData.PRODUCTION_CODE_PREFIX + def.cycle() + "-" + product.getSku();
+                List<BillOfMaterials> boms = bomRepository.findActiveByProductId(product.getId());
+                if (boms.size() != 1 || manufacturingOrderRepository.existsByCode(code)) {
+                    continue;
+                }
+                manufacturingOrderRepository.save(ManufacturingOrder.draft(
+                        code,
+                        boms.get(0).getId(),
                         product.getId(),
-                        product.getSku(),
-                        product.getName(),
-                        uomName,
-                        new BigDecimal(line.plannedQty()),
-                        null
-                );
-            }
-            if (!order.getLines().isEmpty()) {
-                productionOrderRepository.save(order);
+                        warehouse.getId(),
+                        new BigDecimal(line.plannedQty()).intValueExact(),
+                        product.valuationCost(),
+                        def.observations(),
+                        ManufacturingContext.of(properties.getCompanyId(), def.cycle(), def.clientId(), null),
+                        when
+                ));
                 created++;
             }
         }

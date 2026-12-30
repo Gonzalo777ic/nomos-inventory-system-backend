@@ -1,12 +1,10 @@
 package com.valeerp.procurement;
 
-import com.valeerp.inventory.service.model.InventoryItem;
-import com.valeerp.inventory.service.model.MovementType;
-import com.valeerp.inventory.service.model.OrderStatus;
-import com.valeerp.inventory.service.model.PurchaseOrder;
-import com.valeerp.inventory.service.repository.InventoryItemRepository;
-import com.valeerp.inventory.service.repository.PurchaseOrderRepository;
-import com.valeerp.inventory.StockService;
+import com.valeerp.integration.PurchaseLedgerPort;
+import com.valeerp.integration.PurchaseLedgerPort.LotRef;
+import com.valeerp.procurement.model.OrderStatus;
+import com.valeerp.procurement.model.PurchaseOrder;
+import com.valeerp.procurement.repository.PurchaseOrderRepository;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.procurement.VendorReturnDtos.CreateRequest;
 import com.valeerp.procurement.VendorReturnDtos.LineRequest;
@@ -24,27 +22,29 @@ import java.util.List;
 @Service
 public class VendorReturnService {
 
-    public static final String REFERENCE_SERVICE = "PROCUREMENT_VENDOR_RETURN";
-
     private final VendorReturnRepository vendorReturnRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
-    private final InventoryItemRepository inventoryItemRepository;
-    private final StockService stockService;
+    private final PurchaseLedgerPort ledger;
     private final GoodsReturnedPort goodsReturnedPort;
     private final Clock clock;
 
     public VendorReturnService(VendorReturnRepository vendorReturnRepository,
                                PurchaseOrderRepository purchaseOrderRepository,
-                               InventoryItemRepository inventoryItemRepository,
-                               StockService stockService,
+                               PurchaseLedgerPort ledger,
                                GoodsReturnedPort goodsReturnedPort,
                                Clock clock) {
         this.vendorReturnRepository = vendorReturnRepository;
         this.purchaseOrderRepository = purchaseOrderRepository;
-        this.inventoryItemRepository = inventoryItemRepository;
-        this.stockService = stockService;
+        this.ledger = ledger;
         this.goodsReturnedPort = goodsReturnedPort;
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Response> listAll() {
+        return vendorReturnRepository.findAllWithLines().stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -76,9 +76,9 @@ public class VendorReturnService {
                 request.reason()
         );
         for (LineRequest line : request.lines()) {
-            InventoryItem lot = requireLot(line.lotId(), line.productId());
-            if (lot.getQuantity() < line.quantity()) {
-                throw new DomainException("Stock insuficiente en el lote " + lot.getLotNumber());
+            LotRef lot = ledger.lot(line.lotId(), line.productId());
+            if (lot.quantity() < line.quantity()) {
+                throw new DomainException("Stock insuficiente en el lote " + lot.lotNumber());
             }
             document.addLine(line.productId(), line.lotId(), line.quantity(), line.unitCost());
         }
@@ -93,16 +93,10 @@ public class VendorReturnService {
         Long warehouseId = null;
         List<GoodsReturned.Line> eventLines = new ArrayList<>();
         for (VendorReturnLine line : document.getLines()) {
-            InventoryItem lot = requireLot(line.getLotId(), line.getProductId());
-            warehouseId = lot.getWarehouse().getId();
-            stockService.adjustLot(
-                    lot.getId(),
-                    -line.getQuantity(),
-                    MovementType.DEVOLUCION_PROVEEDOR,
-                    "Devolución a proveedor " + document.getId(),
-                    document.getId(),
-                    REFERENCE_SERVICE
-            );
+            LotRef lot = ledger.lot(line.getLotId(), line.getProductId());
+            warehouseId = lot.warehouseId();
+            ledger.adjustForVendorReturn(lot.id(), -line.getQuantity(),
+                    "Devolución a proveedor " + document.getId(), document.getId());
             eventLines.add(new GoodsReturned.Line(
                     line.getProductId(),
                     line.getLotId(),
@@ -125,14 +119,8 @@ public class VendorReturnService {
         document.cancel();
         if (wasConfirmed) {
             for (VendorReturnLine line : document.getLines()) {
-                stockService.adjustLot(
-                        line.getLotId(),
-                        line.getQuantity(),
-                        MovementType.DEVOLUCION_PROVEEDOR,
-                        "Reverso devolución proveedor " + document.getId(),
-                        document.getId(),
-                        REFERENCE_SERVICE
-                );
+                ledger.adjustForVendorReturn(line.getLotId(), line.getQuantity(),
+                        "Reverso devolución proveedor " + document.getId(), document.getId());
             }
         }
         return toResponse(vendorReturnRepository.save(document));
@@ -141,15 +129,6 @@ public class VendorReturnService {
     private VendorReturn requireWithLines(Long id) {
         return vendorReturnRepository.findByIdWithLines(id)
                 .orElseThrow(() -> new DomainException("Devolución a proveedor no encontrada"));
-    }
-
-    private InventoryItem requireLot(Long lotId, Long productId) {
-        InventoryItem lot = inventoryItemRepository.findById(lotId)
-                .orElseThrow(() -> new DomainException("El lote no existe"));
-        if (!lot.getProduct().getId().equals(productId)) {
-            throw new DomainException("El lote no pertenece al producto indicado");
-        }
-        return lot;
     }
 
     private Response toResponse(VendorReturn document) {

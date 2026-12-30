@@ -1,5 +1,7 @@
 package com.valeerp.inventory.stock;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.inventory.service.model.AlertStatus;
 import com.valeerp.inventory.service.model.dto.StockAlertDTO;
 import com.valeerp.inventory.stock.StockAlertDtos.AlertResponse;
@@ -50,16 +52,19 @@ public class StockAlertController {
         return stockAlertService.calculateExpiryAlerts();
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_ALERT_WRITE)
     @PostMapping("/evaluate")
     public EvaluationSummary evaluate() {
         return stockAlertService.evaluateAndPersist();
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_ALERT_WRITE)
     @PostMapping("/{id}/resolve")
     public AlertResponse resolve(@PathVariable Long id) {
         return stockAlertService.resolve(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_ALERT_WRITE)
     @PostMapping("/{id}/dismiss")
     public AlertResponse dismiss(@PathVariable Long id) {
         return stockAlertService.dismiss(id);

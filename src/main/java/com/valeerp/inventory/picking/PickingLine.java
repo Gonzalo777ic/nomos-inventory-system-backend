@@ -1,5 +1,6 @@
 package com.valeerp.inventory.picking;
 
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.inventory.OperationType;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.Column;
@@ -14,7 +15,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "picking_lines")
-public class PickingLine {
+public class PickingLine extends CompanyScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -48,6 +49,9 @@ public class PickingLine {
 
     @Column(name = "reserved", nullable = false)
     private boolean reserved;
+
+    @Column(name = "expiration_date")
+    private java.time.LocalDate expirationDate;
 
     protected PickingLine() {
     }
@@ -100,6 +104,25 @@ public class PickingLine {
         if (lotNumber != null && !lotNumber.isBlank()) {
             this.lotNumber = lotNumber;
         }
+    }
+
+    boolean needsAllocation() {
+        return inventoryItemId == null && lotNumber == null && serialNumber == null;
+    }
+
+    void allocate(Long quantId, String lotNumber, String serialNumber, Long locationId, int allocated) {
+        bindQuant(quantId, lotNumber);
+        this.serialNumber = blankToNull(serialNumber);
+        this.sourceLocationId = locationId;
+        this.quantity = allocated;
+    }
+
+    void scheduleExpiration(java.time.LocalDate expirationDate) {
+        this.expirationDate = expirationDate;
+    }
+
+    public java.time.LocalDate getExpirationDate() {
+        return expirationDate;
     }
 
     void markReserved() {

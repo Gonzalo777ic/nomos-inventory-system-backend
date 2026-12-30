@@ -17,5 +17,8 @@ public interface VendorReturnRepository extends JpaRepository<VendorReturn, Long
 
     List<VendorReturn> findByPurchaseOrderId(Long purchaseOrderId);
 
+    @Query("SELECT DISTINCT r FROM VendorReturn r LEFT JOIN FETCH r.lines WHERE r.supplierId = :supplierId ORDER BY r.returnDate DESC, r.id DESC")
+    List<VendorReturn> findBySupplierIdWithLines(@Param("supplierId") Long supplierId);
+
     List<VendorReturn> findByPurchaseOrderIdOrderByReturnDateDesc(Long purchaseOrderId);
 }

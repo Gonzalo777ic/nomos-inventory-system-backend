@@ -1,5 +1,7 @@
 package com.valeerp.catalog;
 
+import com.valeerp.catalog.model.CostingMethod;
+import com.valeerp.catalog.model.ProductCostingPolicy;
 import com.valeerp.kernel.Money;
 import org.junit.jupiter.api.Test;
 

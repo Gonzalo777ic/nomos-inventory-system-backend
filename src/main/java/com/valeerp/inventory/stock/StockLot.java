@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 
 import java.time.LocalDate;
 
@@ -24,6 +25,10 @@ public class StockLot extends SoftDeletable {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Version
+    @Column(name = "version", nullable = false, columnDefinition = "bigint default 0 not null")
+    private long version;
 
     @Column(name = "product_id", nullable = false)
     private Long productId;
@@ -55,6 +60,10 @@ public class StockLot extends SoftDeletable {
 
     public void rescheduleExpiration(LocalDate expirationDate) {
         this.expirationDate = expirationDate;
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public Long getId() {

@@ -1,5 +1,6 @@
 package com.valeerp.catalog;
 
+import com.valeerp.catalog.model.CostingMethod;
 import java.math.BigDecimal;
 
 /**

@@ -23,7 +23,8 @@ public final class PickingDtos {
             String lotNumber,
             String serialNumber,
             Long sourceLocationId,
-            Long destinationLocationId
+            Long destinationLocationId,
+            java.time.LocalDate expirationDate
     ) {
     }
 
@@ -45,7 +46,8 @@ public final class PickingDtos {
             String lotNumber,
             String serialNumber,
             Long sourceLocationId,
-            Long destinationLocationId
+            Long destinationLocationId,
+            java.time.LocalDate expirationDate
     ) {
     }
 
@@ -58,7 +60,8 @@ public final class PickingDtos {
             String serialNumber,
             Long sourceLocationId,
             Long destinationLocationId,
-            boolean reserved
+            boolean reserved,
+            java.time.LocalDate expirationDate
     ) {
     }
 

@@ -1,5 +1,6 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -26,7 +27,7 @@ import java.util.List;
  */
 @Entity
 @Table(name = "vendor_returns")
-public class VendorReturn {
+public class VendorReturn extends CompanyScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

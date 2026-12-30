@@ -1,5 +1,6 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -18,6 +19,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -28,7 +30,9 @@ import java.util.List;
  */
 @Entity
 @Table(name = "vendor_bills")
-public class VendorBill {
+public class VendorBill extends CompanyScopedEntity {
+
+    private static final int PAYMENT_REFERENCE_MAX = 80;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,6 +49,9 @@ public class VendorBill {
 
     @Column(name = "bill_date", nullable = false)
     private LocalDate billDate;
+
+    @Column(name = "due_date")
+    private LocalDate dueDate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 24)
@@ -71,11 +78,26 @@ public class VendorBill {
     })
     private Money totalAmount;
 
+    @Column(name = "tax_rate_id")
+    private Long taxRateId;
+
+    @Column(name = "tax_rate_name")
+    private String taxRateName;
+
+    @Column(name = "tax_rate", precision = 12, scale = 6)
+    private BigDecimal taxRate;
+
     @OneToMany(mappedBy = "bill", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<VendorBillLine> lines = new ArrayList<>();
 
     @Column(name = "accounting_stub_ref", length = 80)
     private String accountingStubRef;
+
+    @Column(name = "payment_method_id")
+    private Long paymentMethodId;
+
+    @Column(name = "payment_reference", length = PAYMENT_REFERENCE_MAX)
+    private String paymentReference;
 
     protected VendorBill() {
     }
@@ -103,6 +125,19 @@ public class VendorBill {
         return bill;
     }
 
+    public void scheduleDue(LocalDate due) {
+        assertDraft();
+        if (due == null || due.isBefore(billDate)) {
+            throw new DomainException("El vencimiento de la factura no puede ser anterior a su fecha");
+        }
+        this.dueDate = due;
+    }
+
+    /** Vencimiento registrado o, en facturas anteriores, la fecha más el plazo por defecto. */
+    public LocalDate dueDateOr(int defaultCreditDays) {
+        return dueDate == null ? billDate.plusDays(defaultCreditDays) : dueDate;
+    }
+
     public void addLine(Long productId, String description, int quantity, Money unitPrice) {
         assertDraft();
         VendorBillLine line = new VendorBillLine(this, productId, description, quantity, unitPrice);
@@ -116,13 +151,28 @@ public class VendorBill {
         recalculate();
     }
 
-    public void applyTax(Money tax) {
+    /** Fija la tasa vigente del catálogo y calcula el impuesto sobre el subtotal. */
+    public void applyTaxRate(Long rateId, String rateName, BigDecimal rate) {
         assertDraft();
-        if (tax == null || tax.isNegative()) {
-            throw new DomainException("El impuesto no es válido");
+        if (rateId == null || rate == null || rate.signum() < 0) {
+            throw new DomainException("La tasa de impuesto no es válida");
         }
-        this.taxAmount = tax;
-        this.totalAmount = untaxedAmount.plus(tax);
+        this.taxRateId = rateId;
+        this.taxRateName = rateName;
+        this.taxRate = rate;
+        recalculate();
+    }
+
+    public Long getTaxRateId() {
+        return taxRateId;
+    }
+
+    public String getTaxRateName() {
+        return taxRateName;
+    }
+
+    public BigDecimal getTaxRate() {
+        return taxRate;
     }
 
     public void post(VendorBillAccountingPort accountingPort) {
@@ -137,11 +187,25 @@ public class VendorBill {
         }
     }
 
-    public void markPaid() {
+    public void markPaid(Long paymentMethodId, String reference) {
         if (status != VendorBillStatus.CONTABILIZADA) {
             throw new DomainException("Solo se marca pagada una factura contabilizada");
         }
+        String trimmed = reference == null || reference.isBlank() ? null : reference.trim();
+        if (trimmed != null && trimmed.length() > PAYMENT_REFERENCE_MAX) {
+            throw new DomainException("La referencia de pago excede " + PAYMENT_REFERENCE_MAX + " caracteres");
+        }
+        this.paymentMethodId = paymentMethodId;
+        this.paymentReference = trimmed;
         this.status = VendorBillStatus.PAGADA;
+    }
+
+    public Long getPaymentMethodId() {
+        return paymentMethodId;
+    }
+
+    public String getPaymentReference() {
+        return paymentReference;
     }
 
     public void cancel() {
@@ -210,7 +274,9 @@ public class VendorBill {
             untaxed = untaxed.plus(line.lineTotal());
         }
         this.untaxedAmount = untaxed;
-        if (this.taxAmount == null) {
+        if (this.taxRate != null) {
+            this.taxAmount = untaxed.times(taxRate);
+        } else if (this.taxAmount == null) {
             this.taxAmount = Money.zero(Currency.PEN);
         }
         this.totalAmount = untaxed.plus(taxAmount);

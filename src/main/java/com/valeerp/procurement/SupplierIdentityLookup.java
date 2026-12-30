@@ -21,11 +21,17 @@ import java.time.Duration;
 @Service
 public class SupplierIdentityLookup {
 
-    static final int RUC_LENGTH = 11;
-    static final int DNI_LENGTH = 8;
-    private static final String REGISTRY_COUNTRY = "PE";
-    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
-    private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
+    static final int RUC_LENGTH = SupplierDocumentPolicy.RUC_LENGTH;
+    static final int DNI_LENGTH = SupplierDocumentPolicy.DNI_LENGTH;
+    private static final String REGISTRY_COUNTRY = SupplierDocumentPolicy.COUNTRY;
+    private static final String EMPTY_REGISTRY_VALUE = "-";
+    private static final int NAME_MAX = 150;
+    private static final int ADDRESS_MAX = 250;
+    private static final int STREET_MAX = 150;
+    private static final int SHORT_MAX = 20;
+    private static final int DISTRICT_MAX = 80;
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(4);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(6);
 
     private final IdentityLookupProperties properties;
     private final Environment environment;
@@ -115,21 +121,25 @@ public class SupplierIdentityLookup {
             throw new DomainException("No se encontró el RUC");
         }
         String direccion = text(body, "direccion");
+        if (EMPTY_REGISTRY_VALUE.equals(direccion)) {
+            direccion = "";
+        }
         String ubigeo = text(body, "ubigeo");
         FiscalAddressParser.Parsed address = FiscalAddressParser.parse(direccion);
         return new RucView(
                 number,
-                body.path("razon_social").asText("").trim(),
-                blankToNull(direccion),
+                clip(body.path("razon_social").asText(""), NAME_MAX),
+                clip(direccion, ADDRESS_MAX),
                 blankToNull(text(body, "estado")),
                 blankToNull(text(body, "condicion")),
                 address.streetType() == null ? null : address.streetType().name(),
-                address.streetName(),
-                address.streetNumber(),
-                address.apartment(),
-                districts.district(ubigeo),
+                clip(address.streetName(), STREET_MAX),
+                clip(address.streetNumber(), SHORT_MAX),
+                clip(address.apartment(), SHORT_MAX),
+                clip(districts.district(ubigeo), DISTRICT_MAX),
                 blankToNull(ubigeo),
-                REGISTRY_COUNTRY
+                REGISTRY_COUNTRY,
+                SupplierDocumentPolicy.rucKind(number).map(Enum::name).orElse(null)
         );
     }
 
@@ -151,8 +161,19 @@ public class SupplierIdentityLookup {
     }
 
     private static String text(JsonNode node, String field) {
-        String value = node.path(field).asText("");
-        return value == null ? "" : value.trim();
+        JsonNode child = node.path(field);
+        if (child.isNull() || child.isMissingNode()) {
+            return "";
+        }
+        return child.asText("").trim();
+    }
+
+    private static String clip(String value, int max) {
+        String trimmed = blankToNull(value);
+        if (trimmed == null || trimmed.length() <= max) {
+            return trimmed;
+        }
+        return trimmed.substring(0, max).trim();
     }
 
     private static String blankToNull(String value) {
@@ -171,7 +192,8 @@ public class SupplierIdentityLookup {
             String apartment,
             String district,
             String ubigeo,
-            String countryCode
+            String countryCode,
+            String documentKind
     ) {
     }
 

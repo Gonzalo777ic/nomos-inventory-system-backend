@@ -1,5 +1,7 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.procurement.QuotationComparisonDtos.CompareQuotationsRequest;
 import com.valeerp.procurement.QuotationComparisonDtos.ComparisonResponse;
 import jakarta.validation.Valid;
@@ -19,6 +21,7 @@ public class QuotationComparisonController {
         this.comparisonService = comparisonService;
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_QUOTATION_READ)
     @PostMapping("/compare")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_COMPRAS', 'ROLE_VENDOR')")
     public ComparisonResponse compare(@Valid @RequestBody CompareQuotationsRequest request) {

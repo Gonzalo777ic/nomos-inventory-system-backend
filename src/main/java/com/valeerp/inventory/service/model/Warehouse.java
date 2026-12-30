@@ -21,9 +21,6 @@ public class Warehouse extends SoftDeletable {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "company_id", nullable = false)
-    private Long companyId;
-
     @Column(name = "branch_id")
     private Long branchId;
 
@@ -44,7 +41,7 @@ public class Warehouse extends SoftDeletable {
 
     private Warehouse(Long companyId, Long branchId, String code, String name,
                       String locationAddress, boolean isMain) {
-        this.companyId = companyId;
+        this.assignCompany(companyId);
         this.branchId = branchId;
         this.code = code;
         this.name = name;
@@ -73,6 +70,10 @@ public class Warehouse extends SoftDeletable {
         this.isMain = isMain;
     }
 
+    public void assignBranch(Long branchId) {
+        this.branchId = branchId;
+    }
+
     public void demoteFromMain() {
         this.isMain = false;
     }
@@ -83,10 +84,6 @@ public class Warehouse extends SoftDeletable {
 
     public Long getId() {
         return id;
-    }
-
-    public Long getCompanyId() {
-        return companyId;
     }
 
     public Long getBranchId() {

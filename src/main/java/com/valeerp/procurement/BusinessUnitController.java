@@ -1,5 +1,7 @@
 package com.valeerp.procurement;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,16 +30,19 @@ public class BusinessUnitController {
         return service.list(legalEntityId).stream().map(View::from).toList();
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_BUSINESS_UNIT_CREATE)
     @PostMapping
     public ResponseEntity<View> open(@RequestBody Write request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(View.from(service.open(request.legalEntityId(), request.code(), request.name())));
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_BUSINESS_UNIT_WRITE)
     @PutMapping("/{id}")
     public View rename(@PathVariable Long id, @RequestBody Write request) {
         return View.from(service.rename(id, request.code(), request.name()));
     }
 
+    @RequiresPermission(WritePermission.PURCHASE_BUSINESS_UNIT_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         service.retire(id);

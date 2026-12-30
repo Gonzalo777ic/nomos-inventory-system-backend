@@ -1,5 +1,7 @@
 package com.valeerp.inventory.cyclecount;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.inventory.cyclecount.CycleCountDtos.CreateCycleCountRequest;
 import com.valeerp.inventory.cyclecount.CycleCountDtos.CycleCountResponse;
 import com.valeerp.inventory.cyclecount.CycleCountDtos.RecordCountRequest;
@@ -28,7 +30,7 @@ public class CycleCountController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_AUDITOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_AUDITOR', 'ROLE_INVENTORY_MANAGER')")
     public List<CycleCountResponse> list(@RequestParam(required = false) Long companyId) {
         if (companyId == null) {
             return cycleCountService.listAll();
@@ -37,26 +39,29 @@ public class CycleCountController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_AUDITOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_AUDITOR', 'ROLE_INVENTORY_MANAGER')")
     public CycleCountResponse get(@PathVariable Long id) {
         return cycleCountService.get(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_CYCLE_COUNT_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_INVENTORY_MANAGER')")
     public CycleCountResponse create(@Valid @RequestBody CreateCycleCountRequest request) {
         return cycleCountService.create(request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_CYCLE_COUNT_WRITE)
     @PostMapping("/{id}/start")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_INVENTORY_MANAGER')")
     public CycleCountResponse start(@PathVariable Long id) {
         return cycleCountService.start(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_CYCLE_COUNT_WRITE)
     @PostMapping("/{id}/lines/{lineId}/count")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_INVENTORY_MANAGER')")
     public CycleCountResponse recordCount(
             @PathVariable Long id,
             @PathVariable Long lineId,
@@ -64,14 +69,16 @@ public class CycleCountController {
         return cycleCountService.recordLineCount(id, lineId, request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_CYCLE_COUNT_WRITE)
     @PostMapping("/{id}/complete")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_INVENTORY_MANAGER')")
     public CycleCountResponse complete(@PathVariable Long id) {
         return cycleCountService.complete(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_CYCLE_COUNT_WRITE)
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_INVENTORY_MANAGER')")
     public CycleCountResponse cancel(@PathVariable Long id) {
         return cycleCountService.cancel(id);
     }

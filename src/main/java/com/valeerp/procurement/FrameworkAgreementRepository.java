@@ -14,6 +14,13 @@ public interface FrameworkAgreementRepository extends JpaRepository<PurchaseFram
     List<PurchaseFrameworkAgreement> findBySupplierIdOrderByValidFromDesc(Long supplierId);
 
     @Query("""
+            SELECT DISTINCT a FROM PurchaseFrameworkAgreement a
+            LEFT JOIN FETCH a.lines
+            ORDER BY a.validFrom DESC, a.id DESC
+            """)
+    List<PurchaseFrameworkAgreement> findAllWithLines();
+
+    @Query("""
             SELECT a FROM PurchaseFrameworkAgreement a
             LEFT JOIN FETCH a.lines
             WHERE a.id = :id

@@ -1,5 +1,6 @@
 package com.valeerp.inventory.service.model;
 
+import com.valeerp.catalog.model.Product;
 import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -18,6 +19,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,6 +41,10 @@ public class InventoryItem extends SoftDeletable {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Version
+    @Column(name = "version", nullable = false, columnDefinition = "bigint default 0 not null")
+    private long version;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "product_id", nullable = false)
@@ -206,6 +212,10 @@ public class InventoryItem extends SoftDeletable {
 
     public boolean isSerialTracked() {
         return serialNumber != null && !serialNumber.isBlank();
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public Long getId() {

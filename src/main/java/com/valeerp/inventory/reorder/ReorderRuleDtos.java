@@ -38,7 +38,8 @@ public final class ReorderRuleDtos {
             Integer onHand,
             Integer minQuantity,
             Integer maxQuantity,
-            Integer suggestedQuantity
+            Integer suggestedQuantity,
+            Long requirementId
     ) {
     }
 }

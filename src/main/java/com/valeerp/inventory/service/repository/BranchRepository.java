@@ -10,6 +10,14 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
 
     List<Branch> findByCompanyIdOrderByCodeAsc(Long companyId);
 
+    List<Branch> findByCompanyIdAndDeletedAtIsNullOrderByCodeAsc(Long companyId);
+
+    Optional<Branch> findByIdAndDeletedAtIsNull(Long id);
+
+    boolean existsByCompanyIdAndCodeAndDeletedAtIsNull(Long companyId, String code);
+
+    boolean existsByCompanyIdAndCodeAndIdNotAndDeletedAtIsNull(Long companyId, String code, Long id);
+
     Optional<Branch> findByCompanyIdAndCode(Long companyId, String code);
 
     boolean existsByCompanyIdAndCode(Long companyId, String code);

@@ -3,7 +3,7 @@ package com.valeerp.inventory.picking;
 import com.valeerp.inventory.service.model.InventoryBookRefs;
 import com.valeerp.inventory.service.model.InventoryItem;
 import com.valeerp.inventory.service.model.PickingStatus;
-import com.valeerp.inventory.service.repository.ProductRepository;
+import com.valeerp.catalog.repository.ProductRepository;
 import com.valeerp.inventory.service.repository.WarehouseRepository;
 import com.valeerp.inventory.OperationType;
 import com.valeerp.inventory.OperationTypePolicy;
@@ -16,16 +16,19 @@ import com.valeerp.inventory.picking.PickingDtos.AddPickingLineRequest;
 import com.valeerp.inventory.picking.PickingDtos.CreatePickingRequest;
 import com.valeerp.inventory.picking.PickingDtos.PickingLineResponse;
 import com.valeerp.inventory.picking.PickingDtos.PickingResponse;
+import com.valeerp.inventory.stock.FefoAllocationService;
+import com.valeerp.inventory.stock.FefoPolicy.Allocation;
+import com.valeerp.inventory.service.model.InventoryMovement;
 import com.valeerp.kernel.Actors;
-import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.Money;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class PickingService {
@@ -37,6 +40,7 @@ public class PickingService {
     private final WarehouseRepository warehouseRepository;
     private final InternalLocationRepository locationRepository;
     private final Clock clock;
+    private final FefoAllocationService fefo;
 
     public PickingService(PickingRepository pickingRepository,
                           StockService stockService,
@@ -44,7 +48,9 @@ public class PickingService {
                           ProductRepository productRepository,
                           WarehouseRepository warehouseRepository,
                           InternalLocationRepository locationRepository,
-                          Clock clock) {
+                          Clock clock,
+                          FefoAllocationService fefo) {
+        this.fefo = fefo;
         this.pickingRepository = pickingRepository;
         this.stockService = stockService;
         this.reservationService = reservationService;
@@ -97,6 +103,7 @@ public class PickingService {
         );
         for (var line : request.lines()) {
             requireProduct(line.productId());
+            requireLocations(picking, line.sourceLocationId(), line.destinationLocationId());
             picking.addLine(
                     line.productId(),
                     line.quantity(),
@@ -105,7 +112,7 @@ public class PickingService {
                     line.serialNumber(),
                     line.sourceLocationId(),
                     line.destinationLocationId()
-            );
+            ).scheduleExpiration(line.expirationDate());
         }
         return toResponse(pickingRepository.save(picking));
     }
@@ -114,6 +121,7 @@ public class PickingService {
     public PickingResponse addLine(Long pickingId, AddPickingLineRequest request) {
         Picking picking = requirePicking(pickingId);
         requireProduct(request.productId());
+        requireLocations(picking, request.sourceLocationId(), request.destinationLocationId());
         picking.addLine(
                 request.productId(),
                 request.quantity(),
@@ -122,7 +130,7 @@ public class PickingService {
                 request.serialNumber(),
                 request.sourceLocationId(),
                 request.destinationLocationId()
-        );
+        ).scheduleExpiration(request.expirationDate());
         return toResponse(pickingRepository.save(picking));
     }
 
@@ -130,6 +138,9 @@ public class PickingService {
     @Transactional
     public PickingResponse confirm(Long id) {
         Picking picking = requirePicking(id);
+        if (picking.reservesStock()) {
+            allocateFefo(picking);
+        }
         picking.confirm(Instant.now(clock));
         if (picking.reservesStock()) {
             for (PickingLine line : picking.mutableLines()) {
@@ -141,7 +152,8 @@ public class PickingService {
                         line.getLotNumber(),
                         line.getSerialNumber()
                 );
-                line.bindQuant(quant.getId(), quant.getLotNumber());
+                line.allocate(quant.getId(), quant.getLotNumber(), quant.getSerialNumber(),
+                        quant.getInternalLocationId(), line.getQuantity());
                 reservationService.reserveQuant(quant.getId(), line.getQuantity());
                 line.markReserved();
             }
@@ -186,11 +198,12 @@ public class PickingService {
                     line.getLotNumber(),
                     line.getSerialNumber(),
                     line.getQuantity(),
-                    Money.zero(Currency.PEN),
+                    null,
                     OperationType.RECEIPT,
                     refId,
                     InventoryBookRefs.PICKING,
-                    reason
+                    reason,
+                    line.getExpirationDate()
             );
             case DELIVERY, SCRAP, ADJUSTMENT -> {
                 requireReservedLine(line);
@@ -206,7 +219,7 @@ public class PickingService {
             }
             case INTERNAL_TRANSFER -> {
                 requireReservedLine(line);
-                reservationService.completeReservedIssue(
+                InventoryMovement out = reservationService.completeReservedIssue(
                         line.getInventoryItemId(),
                         line.getQuantity(),
                         OperationType.INTERNAL_TRANSFER,
@@ -228,14 +241,66 @@ public class PickingService {
                         line.getLotNumber(),
                         line.getSerialNumber(),
                         line.getQuantity(),
-                        Money.zero(Currency.PEN),
+                        out.getUnitCost(),
                         OperationType.INTERNAL_TRANSFER,
                         refId,
                         InventoryBookRefs.PICKING,
-                        reason + " (entrada)"
+                        reason + " (entrada)",
+                        out.getInventoryItem().getExpirationDate()
                 );
             }
             default -> throw new DomainException("Tipo de operación no soportado: " + type);
+        }
+    }
+
+    /** Las líneas sin lote se reparten por FEFO y cada parte nombra su lote. */
+    private void allocateFefo(Picking picking) {
+        picking.assertDraft();
+        Map<Long, Integer> taken = new HashMap<>();
+        for (PickingLine line : picking.mutableLines()) {
+            if (line.getInventoryItemId() != null) {
+                taken.merge(line.getInventoryItemId(), line.getQuantity(), Integer::sum);
+            }
+        }
+        for (PickingLine line : List.copyOf(picking.mutableLines())) {
+            if (!line.needsAllocation()) {
+                continue;
+            }
+            List<Allocation> allocations = fefo.allocate(line.getProductId(), picking.getSourceWarehouseId(),
+                    line.getSourceLocationId(), line.getQuantity(), picking.getOperationType(), taken);
+            boolean first = true;
+            for (Allocation allocation : allocations) {
+                InventoryItem quant = allocation.quant();
+                taken.merge(quant.getId(), allocation.quantity(), Integer::sum);
+                if (first) {
+                    line.allocate(quant.getId(), quant.getLotNumber(), quant.getSerialNumber(),
+                            quant.getInternalLocationId(), allocation.quantity());
+                    first = false;
+                } else {
+                    picking.addLine(line.getProductId(), allocation.quantity(), quant.getId(),
+                            quant.getLotNumber(), quant.getSerialNumber(), quant.getInternalLocationId(),
+                            line.getDestinationLocationId());
+                }
+            }
+        }
+    }
+
+    private void requireLocations(Picking picking, Long sourceLocationId, Long destinationLocationId) {
+        requireLocation(sourceLocationId, picking.getSourceWarehouseId());
+        Long destination = picking.getOperationType() == OperationType.INTERNAL_TRANSFER
+                && picking.getDestinationWarehouseId() != null
+                ? picking.getDestinationWarehouseId() : picking.getSourceWarehouseId();
+        requireLocation(destinationLocationId, destination);
+    }
+
+    private void requireLocation(Long locationId, Long warehouseId) {
+        if (locationId == null) {
+            return;
+        }
+        InternalLocation location = locationRepository.findById(locationId)
+                .orElseThrow(() -> new DomainException("La ubicación interna no existe"));
+        if (!warehouseId.equals(location.getWarehouseId())) {
+            throw new DomainException("La ubicación " + location.getCode() + " no pertenece al almacén indicado");
         }
     }
 
@@ -246,9 +311,7 @@ public class PickingService {
     }
 
     private Long defaultLocation(Long warehouseId, InternalLocationType type) {
-        return locationRepository.findByWarehouseIdAndLocationTypeAndDefaultForTypeTrue(warehouseId, type)
-                .map(InternalLocation::getId)
-                .orElseGet(() -> locationRepository.save(InternalLocation.defaultOf(warehouseId, type)).getId());
+        return locationRepository.defaultLocationId(warehouseId, type);
     }
 
     private Picking requirePicking(Long id) {
@@ -285,7 +348,8 @@ public class PickingService {
                         line.getSerialNumber(),
                         line.getSourceLocationId(),
                         line.getDestinationLocationId(),
-                        line.isReserved()
+                        line.isReserved(),
+                        line.getExpirationDate()
                 ))
                 .toList();
         return new PickingResponse(

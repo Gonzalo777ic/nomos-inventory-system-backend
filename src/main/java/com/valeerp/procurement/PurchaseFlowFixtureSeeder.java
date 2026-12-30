@@ -1,17 +1,16 @@
 package com.valeerp.procurement;
 
-import com.valeerp.inventory.service.model.OrderStatus;
-import com.valeerp.inventory.service.model.Product;
-import com.valeerp.inventory.service.model.PurchaseOrder;
-import com.valeerp.inventory.service.model.Quotation;
-import com.valeerp.inventory.service.model.Supplier;
-import com.valeerp.inventory.service.model.Warehouse;
-import com.valeerp.inventory.service.repository.ProductRepository;
-import com.valeerp.inventory.service.repository.PurchaseOrderRepository;
-import com.valeerp.inventory.service.repository.QuotationRepository;
-import com.valeerp.inventory.service.repository.SupplierRepository;
-import com.valeerp.inventory.service.repository.WarehouseRepository;
-import com.valeerp.demo.DemoSeedProperties;
+import com.valeerp.procurement.model.OrderStatus;
+import com.valeerp.catalog.model.Product;
+import com.valeerp.procurement.model.PurchaseOrder;
+import com.valeerp.procurement.model.Quotation;
+import com.valeerp.procurement.model.Supplier;
+import com.valeerp.integration.InventoryLookupPort;
+import com.valeerp.catalog.repository.ProductRepository;
+import com.valeerp.procurement.repository.PurchaseOrderRepository;
+import com.valeerp.procurement.repository.QuotationRepository;
+import com.valeerp.procurement.repository.SupplierRepository;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Money;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,31 +37,28 @@ public class PurchaseFlowFixtureSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(PurchaseFlowFixtureSeeder.class);
 
-    private final DemoSeedProperties demoSeedProperties;
     private final QuotationRepository quotationRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final SupplierRepository supplierRepository;
     private final ProductRepository productRepository;
-    private final WarehouseRepository warehouseRepository;
+    private final InventoryLookupPort inventory;
     private final PurchaseReceiptService purchaseReceiptService;
     private final ProcurementProperties procurementProperties;
     private final FrameworkAgreementService frameworkAgreementService;
 
-    public PurchaseFlowFixtureSeeder(DemoSeedProperties demoSeedProperties,
-                                     QuotationRepository quotationRepository,
+    public PurchaseFlowFixtureSeeder(QuotationRepository quotationRepository,
                                      PurchaseOrderRepository purchaseOrderRepository,
                                      SupplierRepository supplierRepository,
                                      ProductRepository productRepository,
-                                     WarehouseRepository warehouseRepository,
+                                     InventoryLookupPort inventory,
                                      PurchaseReceiptService purchaseReceiptService,
                                      ProcurementProperties procurementProperties,
                                      FrameworkAgreementService frameworkAgreementService) {
-        this.demoSeedProperties = demoSeedProperties;
         this.quotationRepository = quotationRepository;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.supplierRepository = supplierRepository;
         this.productRepository = productRepository;
-        this.warehouseRepository = warehouseRepository;
+        this.inventory = inventory;
         this.purchaseReceiptService = purchaseReceiptService;
         this.procurementProperties = procurementProperties;
         this.frameworkAgreementService = frameworkAgreementService;
@@ -80,7 +76,8 @@ public class PurchaseFlowFixtureSeeder implements ApplicationRunner {
             log.warn("Purchase flow fixture skipped: need products (enable valeerp.catalog.seed.enabled)");
             return;
         }
-        ensureMainWarehouse();
+        inventory.ensureMainWarehouse(CompanyContext.current(), PurchaseFlowSeedData.FALLBACK_WAREHOUSE_CODE,
+                PurchaseFlowSeedData.FALLBACK_WAREHOUSE_NAME, PurchaseFlowSeedData.FALLBACK_WAREHOUSE_ADDRESS);
         Supplier supplier = ensureDemoSupplier();
         Product product = products.get(0);
         LocalDate today = LocalDate.now();
@@ -122,20 +119,6 @@ public class PurchaseFlowFixtureSeeder implements ApplicationRunner {
             );
             return supplierRepository.save(supplier);
         });
-    }
-
-    private void ensureMainWarehouse() {
-        if (warehouseRepository.findByIsMainTrue().isPresent()) {
-            return;
-        }
-        warehouseRepository.save(Warehouse.open(
-                demoSeedProperties.getCompanyId(),
-                null,
-                PurchaseFlowSeedData.FALLBACK_WAREHOUSE_CODE,
-                PurchaseFlowSeedData.FALLBACK_WAREHOUSE_NAME,
-                PurchaseFlowSeedData.FALLBACK_WAREHOUSE_ADDRESS,
-                true
-        ));
     }
 
     private void seedFrameworkAgreement(Supplier supplier, Product product, LocalDate today) {

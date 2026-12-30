@@ -4,38 +4,21 @@ Fecha: 10 de noviembre de 2026. Alcance: inventario de ValeERP (App MRP).
 
 ## Objetivo
 
-La orden de fabricación (`ManufacturingOrder`) registra consumo y producción como
-**hechos de dominio**. El libro de stock (`InventoryMovement` / quants / pickings)
-no se muta desde el agregado MRP en este stub.
+La orden de fabricación (`ManufacturingOrder`) emite hechos de consumo y producción
+que se traducen en movimientos reales del libro de inventario.
 
-## Puerto actual
+## Puerto y adaptador
 
-`com.valeerp.mrp.port.InventoryMovementPort`
+`com.valeerp.integration.mrp.InventoryMovementPort`, implementado por
+`com.valeerp.inventory.adapter.StockInventoryMovementAdapter`.
 
-| Método | Hecho | Efecto stub |
+| Método | Hecho | Efecto |
 |---|---|---|
-| `publishConsume(ComponentConsumed)` | Salida teórica de componente | Log local (`LoggingInventoryMovementPort`) |
-| `publishProduce(FinishedGoodProduced)` | Entrada de producto terminado | Log local |
+| `publishConsume(ComponentConsumed)` | Consumo o merma de componente | Salida por FEFO; cada movimiento nombra su lote. Devuelve el coste unitario real. |
+| `publishProduce(FinishedGoodProduced)` | Entrada de producto terminado | `StockService.receive` con lote `OF-<código>` y coste real de materiales. |
 
-Sin Feign. Sin HTTP a otro servicio. Sin `StockService` en el camino crítico del stub,
-para no alterar quants ni pickings existentes.
-
-## Adaptador futuro (mismo servicio)
-
-Cuando se cablee el libro real, un adaptador (p. ej. `StockInventoryMovementAdapter`)
-implementará el puerto así:
-
-1. **Consume** → `StockService.issueNamedLot(...)` (o equivalente) por cada
-   `ComponentConsumed`, nombrando lote/serie; prohibido `findFirst()` entre lotes
-   y prohibido escribir `quantity` a mano.
-2. **Produce** → `StockService.receive(...)` con `FinishedGoodProduced.unitCost`
-   (`Money`) y lote de fabricación.
-3. Referencia del movimiento: `referenceId = manufacturingOrderId`,
-   `referenceService = "MRP_MANUFACTURING_ORDER"`.
-4. Anulación / scrap: movimientos compensatorios del libro, no soft-delete de OF.
-
-El caso de uso (`ManufacturingOrderService.consume` / `produce`) no cambia de firma:
-solo se sustituye el bean del puerto.
+Referencia: `referenceId = manufacturingOrderId`, `referenceService = "MRP_MANUFACTURING_ORDER"`.
+Los productos de tipo servicio no mueven stock.
 
 ## Multi-nivel BOM
 

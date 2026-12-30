@@ -1,7 +1,7 @@
 package com.valeerp.procurement;
 
-import com.valeerp.inventory.service.repository.ProductRepository;
-import com.valeerp.inventory.service.repository.SupplierRepository;
+import com.valeerp.catalog.repository.ProductRepository;
+import com.valeerp.procurement.repository.SupplierRepository;
 import com.valeerp.kernel.Actors;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -35,6 +35,13 @@ public class FrameworkAgreementService {
         this.supplierRepository = supplierRepository;
         this.productRepository = productRepository;
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Response> listAll() {
+        return agreementRepository.findAllWithLines().stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)

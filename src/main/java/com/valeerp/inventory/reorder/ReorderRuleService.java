@@ -1,7 +1,8 @@
 package com.valeerp.inventory.reorder;
 
+import com.valeerp.integration.ReplenishmentConversionPort;
 import com.valeerp.inventory.service.repository.InventoryItemRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
+import com.valeerp.catalog.repository.ProductRepository;
 import com.valeerp.inventory.service.repository.WarehouseRepository;
 import com.valeerp.inventory.reorder.ReorderRuleDtos.CreateReorderRuleRequest;
 import com.valeerp.inventory.reorder.ReorderRuleDtos.ReplenishmentSuggestionResponse;
@@ -16,6 +17,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class ReorderRuleService {
@@ -25,12 +27,15 @@ public class ReorderRuleService {
     private final WarehouseRepository warehouseRepository;
     private final InventoryItemRepository itemRepository;
     private final Clock clock;
+    private final ReplenishmentConversionPort conversions;
 
     public ReorderRuleService(ReorderRuleRepository ruleRepository,
                               ProductRepository productRepository,
                               WarehouseRepository warehouseRepository,
                               InventoryItemRepository itemRepository,
-                              Clock clock) {
+                              Clock clock,
+                              ReplenishmentConversionPort conversions) {
+        this.conversions = conversions;
         this.ruleRepository = ruleRepository;
         this.productRepository = productRepository;
         this.warehouseRepository = warehouseRepository;
@@ -81,7 +86,9 @@ public class ReorderRuleService {
     public List<ReplenishmentSuggestionResponse> suggestionsForWarehouse(Long warehouseId) {
         requireWarehouse(warehouseId);
         List<ReplenishmentSuggestionResponse> suggestions = new ArrayList<>();
-        for (ReorderRule rule : ruleRepository.findByWarehouseIdOrderByProductIdAsc(warehouseId)) {
+        List<ReorderRule> rules = ruleRepository.findByWarehouseIdOrderByProductIdAsc(warehouseId);
+        Map<Long, Long> pending = conversions.pendingRequirements(rules.stream().map(ReorderRule::getId).toList());
+        for (ReorderRule rule : rules) {
             int onHand = itemRepository.findByProductIdAndWarehouseId(rule.getProductId(), warehouseId).stream()
                     .mapToInt(item -> item.getQuantity() == null ? 0 : item.getQuantity())
                     .sum();
@@ -94,7 +101,8 @@ public class ReorderRuleService {
                         onHand,
                         rule.getMinQuantity(),
                         rule.getMaxQuantity(),
-                        suggested
+                        suggested,
+                        pending.get(rule.getId())
                 ));
             }
         }

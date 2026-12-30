@@ -47,7 +47,10 @@ public final class PurchaseRequirementViews {
                 requirement.getStatus().label(),
                 requirement.getRequestedAt(),
                 linkedOrders,
-                linkedQuotations
+                linkedQuotations,
+                requirement.getLines().stream()
+                        .map(line -> new Line(line.getId(), line.getProductId(), line.getQuantity(), line.getReorderRuleId()))
+                        .toList()
         );
     }
 
@@ -62,8 +65,12 @@ public final class PurchaseRequirementViews {
             String statusLabel,
             Instant requestedAt,
             long linkedOrders,
-            long linkedQuotations
+            long linkedQuotations,
+            List<Line> lines
     ) {
+    }
+
+    public record Line(Long id, Long productId, Integer quantity, Long reorderRuleId) {
     }
 
     public record Detail(

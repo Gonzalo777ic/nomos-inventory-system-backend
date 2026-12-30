@@ -1,5 +1,6 @@
 package com.valeerp.mrp;
 
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -17,12 +18,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Orden de fabricación (libro). Estados y consumo teórico en el agregado.
@@ -30,7 +33,7 @@ import java.util.List;
  */
 @Entity
 @Table(name = "mrp_manufacturing_orders")
-public class ManufacturingOrder {
+public class ManufacturingOrder extends CompanyScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -77,23 +80,36 @@ public class ManufacturingOrder {
     @Column(name = "completed_at")
     private Instant completedAt;
 
-    @OneToMany(mappedBy = "manufacturingOrder", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Column(name = "created_at")
+    private Instant createdAt;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Embedded
+    private ManufacturingContext context;
+
+    @OneToMany(mappedBy = "manufacturingOrder", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OrderBy("id ASC")
     private List<MoComponentLine> componentLines = new ArrayList<>();
+
+    @OneToMany(mappedBy = "manufacturingOrder", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OrderBy("id ASC")
+    private List<MoMaterialEntry> materialEntries = new ArrayList<>();
 
     protected ManufacturingOrder() {
     }
 
     public static ManufacturingOrder draft(String code, Long bomId, Long productId, Long warehouseId,
-                                           int quantityToProduce, Money unitCost, String notes) {
+                                           int quantityToProduce, Money unitCost, String notes,
+                                           ManufacturingContext context, Instant when) {
         if (code == null || code.isBlank()) {
             throw new DomainException("El código de la OF es obligatorio");
         }
         if (bomId == null || productId == null || warehouseId == null) {
             throw new DomainException("La OF exige BOM, producto y almacén");
         }
-        if (quantityToProduce <= 0) {
-            throw new DomainException("La cantidad a fabricar debe ser positiva");
-        }
+        requirePositive(quantityToProduce);
         ManufacturingOrder order = new ManufacturingOrder();
         order.code = code.trim().toUpperCase();
         order.bomId = bomId;
@@ -103,14 +119,24 @@ public class ManufacturingOrder {
         order.quantityProduced = 0;
         order.unitCost = unitCost == null ? Money.zero(Currency.PEN) : unitCost;
         order.notes = notes;
+        order.context = context;
+        order.createdAt = when;
         order.status = ManufacturingOrderStatus.DRAFT;
         return order;
     }
 
+    public void reviseDraft(int quantityToProduce, String notes, ManufacturingContext context) {
+        assertStatus(ManufacturingOrderStatus.DRAFT);
+        requirePositive(quantityToProduce);
+        this.quantityToProduce = quantityToProduce;
+        this.notes = notes;
+        this.context = context;
+    }
+
     /**
-     * Confirma y congela el consumo teórico de componentes (hojas de la BOM).
+     * Confirma y congela el consumo teórico y el coste planificado de componentes.
      */
-    public void confirm(List<TheoreticalNeed> theoretical, Instant when) {
+    public void confirm(List<TheoreticalNeed> theoretical, Map<Long, Money> componentCosts, Instant when) {
         assertStatus(ManufacturingOrderStatus.DRAFT);
         if (theoretical == null || theoretical.isEmpty()) {
             throw new DomainException("La OF exige consumo teórico de componentes");
@@ -119,7 +145,8 @@ public class ManufacturingOrder {
             throw new DomainException("El consumo teórico ya fue fijado");
         }
         for (TheoreticalNeed need : theoretical) {
-            MoComponentLine line = MoComponentLine.planned(need.componentProductId(), need.quantity());
+            Money cost = requireCost(componentCosts.get(need.componentProductId()));
+            MoComponentLine line = MoComponentLine.planned(need.componentProductId(), need.quantity(), cost);
             line.attach(this);
             componentLines.add(line);
         }
@@ -133,11 +160,37 @@ public class ManufacturingOrder {
         this.startedAt = when;
     }
 
-    /**
-     * Marca el consumo teórico como ejecutado en el documento.
-     * El caso de uso publica hechos stub; no escribe quantity en quants.
-     */
-    public List<MoComponentLine> consumeComponents() {
+    /** Completa el coste planificado de líneas confirmadas antes de existir el costeo. */
+    public void adoptMissingPlannedCosts(Map<Long, Money> componentCosts) {
+        for (MoComponentLine line : componentLines) {
+            if (line.getPlannedUnitCost() == null) {
+                line.adoptPlannedUnitCost(requireCost(componentCosts.get(line.getProductId())));
+            }
+        }
+    }
+
+    public MoMaterialEntry recordConsumption(Long lineId, int quantity, Money actualUnitCost,
+                                             String reason, String actor, Instant when) {
+        MoComponentLine line = requireOpenLine(lineId);
+        MoMaterialEntry entry = MoMaterialEntry.record(this, line, MoMaterialEntryKind.CONSUMPTION,
+                quantity, requireCost(actualUnitCost), reason, actor, when);
+        line.addConsumption(quantity);
+        materialEntries.add(entry);
+        return entry;
+    }
+
+    public MoMaterialEntry recordScrap(Long lineId, int quantity, Money actualUnitCost,
+                                       String reason, String actor, Instant when) {
+        MoComponentLine line = requireOpenLine(lineId);
+        MoMaterialEntry entry = MoMaterialEntry.record(this, line, MoMaterialEntryKind.SCRAP,
+                quantity, requireCost(actualUnitCost), reason, actor, when);
+        line.addScrap(quantity);
+        materialEntries.add(entry);
+        return entry;
+    }
+
+    /** Componentes sin consumo registrado, candidatos a consumir su cantidad teórica. */
+    public List<MoComponentLine> pendingConsumption() {
         assertStatus(ManufacturingOrderStatus.IN_PROGRESS);
         if (componentLines.isEmpty()) {
             throw new DomainException("La OF no tiene componentes teóricos");
@@ -145,10 +198,7 @@ public class ManufacturingOrder {
         if (componentsFullyConsumed()) {
             throw new DomainException("Los componentes ya fueron consumidos");
         }
-        for (MoComponentLine line : componentLines) {
-            line.markConsumed();
-        }
-        return List.copyOf(componentLines);
+        return componentLines.stream().filter(line -> !line.isConsumed()).toList();
     }
 
     /**
@@ -157,7 +207,7 @@ public class ManufacturingOrder {
     public void produceFinished(Instant when) {
         assertStatus(ManufacturingOrderStatus.IN_PROGRESS);
         if (!componentsFullyConsumed()) {
-            throw new DomainException("Hay que consumir componentes antes de producir");
+            throw new DomainException("Registra el consumo real de todos los componentes antes de producir");
         }
         if (quantityProduced > 0) {
             throw new DomainException("La OF ya registró producción");
@@ -167,27 +217,62 @@ public class ManufacturingOrder {
         this.completedAt = when;
     }
 
-    public void cancel() {
+    public void cancel(Instant when) {
         if (status == ManufacturingOrderStatus.CANCELLED) {
             throw new DomainException("La OF ya está anulada");
         }
         if (status == ManufacturingOrderStatus.DONE) {
             throw new DomainException("No se anula una OF terminada; use reverso de movimientos");
         }
-        if (status == ManufacturingOrderStatus.IN_PROGRESS && componentsFullyConsumed()) {
-            throw new DomainException("OF en progreso con consumo: anular vía reverso de hechos");
+        if (hasMaterialUsage()) {
+            throw new DomainException("OF con consumo o merma registrados: no se puede anular");
         }
         this.status = ManufacturingOrderStatus.CANCELLED;
+        this.cancelledAt = when;
+    }
+
+    public boolean hasMaterialUsage() {
+        return componentLines.stream()
+                .anyMatch(line -> line.getConsumedQuantity() > 0 || line.getScrappedQuantity() > 0);
     }
 
     public boolean componentsFullyConsumed() {
-        return !componentLines.isEmpty()
-                && componentLines.stream().allMatch(MoComponentLine::isConsumed);
+        return !componentLines.isEmpty() && componentLines.stream().allMatch(MoComponentLine::isConsumed);
+    }
+
+    public MoComponentLine requireLine(Long lineId) {
+        for (MoComponentLine line : componentLines) {
+            if (line.getId() != null && line.getId().equals(lineId)) {
+                return line;
+            }
+        }
+        throw new DomainException("El componente no pertenece a la OF");
+    }
+
+    private MoComponentLine requireOpenLine(Long lineId) {
+        assertStatus(ManufacturingOrderStatus.IN_PROGRESS);
+        return requireLine(lineId);
+    }
+
+    private Money requireCost(Money cost) {
+        if (cost == null || cost.isNegative()) {
+            throw new DomainException("El coste del componente no es válido");
+        }
+        if (!cost.currency().equals(unitCost.currency())) {
+            throw new DomainException("El coste del componente debe usar la moneda de la OF");
+        }
+        return cost;
+    }
+
+    private static void requirePositive(int quantity) {
+        if (quantity <= 0) {
+            throw new DomainException("La cantidad a fabricar debe ser positiva");
+        }
     }
 
     private void assertStatus(ManufacturingOrderStatus expected) {
         if (status != expected) {
-            throw new DomainException("La OF debe estar en " + expected + " (actual: " + status + ")");
+            throw new DomainException("La OF debe estar en estado " + expected + " (actual: " + status + ")");
         }
     }
 
@@ -245,5 +330,21 @@ public class ManufacturingOrder {
 
     public List<MoComponentLine> getComponentLines() {
         return Collections.unmodifiableList(componentLines);
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public ManufacturingContext getContext() {
+        return context == null ? ManufacturingContext.of(null, null, null, null) : context;
+    }
+
+    public List<MoMaterialEntry> getMaterialEntries() {
+        return Collections.unmodifiableList(materialEntries);
     }
 }

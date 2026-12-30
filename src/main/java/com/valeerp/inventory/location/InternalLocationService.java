@@ -1,5 +1,6 @@
 package com.valeerp.inventory.location;
 
+import com.valeerp.inventory.service.repository.InventoryItemRepository;
 import com.valeerp.inventory.service.repository.WarehouseRepository;
 import com.valeerp.inventory.location.InternalLocationDtos.CreateInternalLocationRequest;
 import com.valeerp.inventory.location.InternalLocationDtos.InternalLocationResponse;
@@ -19,10 +20,13 @@ public class InternalLocationService {
     private final InternalLocationRepository locationRepository;
     private final WarehouseRepository warehouseRepository;
     private final Clock clock;
+    private final InventoryItemRepository itemRepository;
 
     public InternalLocationService(InternalLocationRepository locationRepository,
                                    WarehouseRepository warehouseRepository,
-                                   Clock clock) {
+                                   Clock clock,
+                                   InventoryItemRepository itemRepository) {
+        this.itemRepository = itemRepository;
         this.locationRepository = locationRepository;
         this.warehouseRepository = warehouseRepository;
         this.clock = clock;
@@ -48,13 +52,15 @@ public class InternalLocationService {
         if (locationRepository.existsByWarehouseIdAndCode(request.warehouseId(), code)) {
             throw new DomainException("Ya existe una ubicación con código " + code + " en el almacén");
         }
-        boolean asDefault = Boolean.TRUE.equals(request.defaultForType());
+        boolean missingDefault = locationRepository.findByWarehouseIdAndLocationTypeAndDefaultForTypeTrue(
+                request.warehouseId(), request.locationType()).isEmpty();
+        boolean asDefault = missingDefault || Boolean.TRUE.equals(request.defaultForType());
         if (asDefault) {
             clearDefault(request.warehouseId(), request.locationType(), null);
         }
         InternalLocation location = InternalLocation.open(
                 request.warehouseId(), code, request.name(), request.locationType(), asDefault);
-        return toResponse(locationRepository.save(location));
+        return toResponse(locationRepository.saveAndFlush(location));
     }
 
     @Transactional
@@ -67,16 +73,22 @@ public class InternalLocationService {
         if (Boolean.TRUE.equals(request.defaultForType()) && !location.isDefaultForType()) {
             clearDefault(location.getWarehouseId(), location.getLocationType(), location.getId());
             location.markDefault();
-        } else if (Boolean.FALSE.equals(request.defaultForType())) {
-            location.clearDefault();
+        } else if (Boolean.FALSE.equals(request.defaultForType()) && location.isDefaultForType()) {
+            throw new DomainException("Marca otra ubicación como predeterminada para reemplazar esta");
         }
         location.rename(code, request.name());
-        return toResponse(locationRepository.save(location));
+        return toResponse(locationRepository.saveAndFlush(location));
     }
 
     @Transactional
     public void retire(Long id) {
         InternalLocation location = requireLocation(id);
+        if (location.isDefaultForType()) {
+            throw new DomainException("No se da de baja la ubicación predeterminada de su tipo");
+        }
+        if (itemRepository.existsByInternalLocationIdAndQuantityNot(id, 0)) {
+            throw new DomainException("La ubicación tiene stock; trasládalo antes de darla de baja");
+        }
         location.retire(Actors.current(), Instant.now(clock));
         locationRepository.save(location);
     }
@@ -141,6 +153,7 @@ public class InternalLocationService {
                 location.getName(),
                 location.getLocationType(),
                 location.isDefaultForType()
-        );
+        ,
+                location.getCreatedAt(), location.getCreatedBy(), location.getUpdatedAt(), location.getUpdatedBy());
     }
 }

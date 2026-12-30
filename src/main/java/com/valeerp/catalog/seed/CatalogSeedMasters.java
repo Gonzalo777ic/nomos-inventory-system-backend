@@ -1,6 +1,6 @@
 package com.valeerp.catalog.seed;
 
-import com.valeerp.catalog.UomCategory;
+import com.valeerp.catalog.model.UomCategory;
 
 import java.util.List;
 

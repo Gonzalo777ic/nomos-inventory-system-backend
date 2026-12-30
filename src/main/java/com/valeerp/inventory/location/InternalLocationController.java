@@ -1,9 +1,13 @@
 package com.valeerp.inventory.location;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.inventory.location.InternalLocationDtos.CreateInternalLocationRequest;
 import com.valeerp.inventory.location.InternalLocationDtos.InternalLocationResponse;
 import com.valeerp.inventory.location.InternalLocationDtos.UpdateInternalLocationRequest;
+import com.valeerp.inventory.InventoryAccess;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,28 +33,44 @@ public class InternalLocationController {
     }
 
     @GetMapping
+    @PreAuthorize(InventoryAccess.READ + " or hasAuthority('ROLE_COMPRAS')")
     public List<InternalLocationResponse> list(@RequestParam Long warehouseId) {
         return locationService.listByWarehouse(warehouseId);
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize(InventoryAccess.READ + " or hasAuthority('ROLE_COMPRAS')")
     public InternalLocationResponse get(@PathVariable Long id) {
         return locationService.get(id);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_LOCATION_CREATE)
+    @PostMapping("/defaults")
+    @PreAuthorize(InventoryAccess.WRITE)
+    public List<InternalLocationResponse> ensureDefaults(@RequestParam Long warehouseId) {
+        locationService.ensureDefaultsForWarehouse(warehouseId);
+        return locationService.listByWarehouse(warehouseId);
+    }
+
+    @RequiresPermission(WritePermission.INVENTORY_LOCATION_CREATE)
     @PostMapping
+    @PreAuthorize(InventoryAccess.WRITE)
     @ResponseStatus(HttpStatus.CREATED)
     public InternalLocationResponse create(@Valid @RequestBody CreateInternalLocationRequest request) {
         return locationService.create(request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_LOCATION_WRITE)
     @PutMapping("/{id}")
+    @PreAuthorize(InventoryAccess.WRITE)
     public InternalLocationResponse update(@PathVariable Long id,
                                            @Valid @RequestBody UpdateInternalLocationRequest request) {
         return locationService.update(id, request);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_LOCATION_UNLINK)
     @DeleteMapping("/{id}")
+    @PreAuthorize(InventoryAccess.WRITE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void retire(@PathVariable Long id) {
         locationService.retire(id);

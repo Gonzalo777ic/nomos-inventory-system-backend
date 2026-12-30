@@ -1,14 +1,16 @@
 package com.valeerp.catalog;
 
-import com.valeerp.inventory.service.model.PriceList;
-import com.valeerp.inventory.service.model.PriceListItem;
-import com.valeerp.inventory.service.model.PriceRule;
-import com.valeerp.inventory.service.model.Product;
-import com.valeerp.inventory.service.repository.CategoryRepository;
-import com.valeerp.inventory.service.repository.PriceListItemRepository;
-import com.valeerp.inventory.service.repository.PriceListRepository;
-import com.valeerp.inventory.service.repository.PriceRuleRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
+import com.valeerp.catalog.model.CatalogMoneySupport;
+import com.valeerp.catalog.model.PriceListKind;
+import com.valeerp.catalog.model.PriceList;
+import com.valeerp.catalog.model.PriceListItem;
+import com.valeerp.catalog.model.PriceRule;
+import com.valeerp.catalog.model.Product;
+import com.valeerp.catalog.repository.CategoryRepository;
+import com.valeerp.catalog.repository.PriceListItemRepository;
+import com.valeerp.catalog.repository.PriceListRepository;
+import com.valeerp.catalog.repository.PriceRuleRepository;
+import com.valeerp.catalog.repository.ProductRepository;
 import com.valeerp.catalog.PriceListDtos.CreatePriceListRequest;
 import com.valeerp.catalog.PriceListDtos.CreatePriceRuleRequest;
 import com.valeerp.catalog.PriceListDtos.PriceListItemResponse;
@@ -230,7 +232,8 @@ public class PriceListService {
     }
 
     private PriceListResponse toListResponse(PriceList list) {
-        return new PriceListResponse(list.getId(), list.getCode(), list.getName(), list.getKind(), list.getCurrencyCode());
+        return new PriceListResponse(list.getId(), list.getCode(), list.getName(), list.getKind(), list.getCurrencyCode(),
+                list.getCreatedAt(), list.getCreatedBy(), list.getUpdatedAt(), list.getUpdatedBy());
     }
 
     private PriceListItemResponse toItemResponse(PriceListItem item) {

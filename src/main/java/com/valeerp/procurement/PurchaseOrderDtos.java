@@ -52,7 +52,17 @@ public final class PurchaseOrderDtos {
             @NotEmpty @Valid List<LineRequest> lines
     ) {}
 
-    public record ReceiptLineRequest(@NotNull Long detailId, @NotNull @Positive Integer quantity) {}
+    public record ReceiptLineRequest(
+            @NotNull Long detailId,
+            @NotNull @Positive Integer quantity,
+            String lotNumber,
+            LocalDate expirationDate,
+            List<String> serialNumbers
+    ) {
+        public ReceiptLineRequest(Long detailId, Integer quantity) {
+            this(detailId, quantity, null, null, null);
+        }
+    }
     public record ReceivePurchaseOrderRequest(
             @NotNull Long warehouseId,
             List<@Valid ReceiptLineRequest> lines,
@@ -62,8 +72,16 @@ public final class PurchaseOrderDtos {
             String documentType,
             String documentSeries,
             String documentNumber,
-            String observations
-    ) {}
+            String observations,
+            Long internalLocationId
+    ) {
+        public ReceivePurchaseOrderRequest(Long warehouseId, List<ReceiptLineRequest> lines, LocalDate operationDate,
+                                           String accountingPeriod, String localName, String documentType,
+                                           String documentSeries, String documentNumber, String observations) {
+            this(warehouseId, lines, operationDate, accountingPeriod, localName, documentType, documentSeries,
+                    documentNumber, observations, null);
+        }
+    }
 
     public record PurchaseOrderLineResponse(
             Long id,

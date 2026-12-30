@@ -1,11 +1,11 @@
 package com.valeerp.procurement;
 
-import com.valeerp.inventory.service.model.PurchaseOrder;
-import com.valeerp.inventory.service.model.PurchaseOrderDetail;
-import com.valeerp.inventory.service.model.Warehouse;
-import com.valeerp.inventory.service.repository.PurchaseOrderRepository;
-import com.valeerp.inventory.service.repository.WarehouseRepository;
-import com.valeerp.inventory.StockService;
+import com.valeerp.integration.PurchaseStockPort;
+import com.valeerp.procurement.model.PurchaseOrder;
+import com.valeerp.procurement.model.PurchaseOrderDetail;
+import com.valeerp.integration.InventoryLookupPort;
+import com.valeerp.integration.InventoryLookupPort.WarehouseRef;
+import com.valeerp.procurement.repository.PurchaseOrderRepository;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.procurement.PurchaseOrderDtos.ReceiptLineRequest;
 import com.valeerp.procurement.PurchaseOrderDtos.ReceivePurchaseOrderRequest;
@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,22 +24,20 @@ import java.util.Map;
 @Service
 public class PurchaseReceiptService {
 
-    private static final String REFERENCE_SERVICE = "PROCUREMENT";
-
     private final PurchaseOrderRepository purchaseOrderRepository;
-    private final WarehouseRepository warehouseRepository;
-    private final StockService stockService;
+    private final InventoryLookupPort warehouses;
+    private final PurchaseStockPort stockPort;
     private final GoodsReceivedPort goodsReceivedPort;
     private final Clock clock;
 
     public PurchaseReceiptService(PurchaseOrderRepository purchaseOrderRepository,
-                                  WarehouseRepository warehouseRepository,
-                                  StockService stockService,
+                                  InventoryLookupPort warehouses,
+                                  PurchaseStockPort stockPort,
                                   GoodsReceivedPort goodsReceivedPort,
                                   Clock clock) {
         this.purchaseOrderRepository = purchaseOrderRepository;
-        this.warehouseRepository = warehouseRepository;
-        this.stockService = stockService;
+        this.warehouses = warehouses;
+        this.stockPort = stockPort;
         this.goodsReceivedPort = goodsReceivedPort;
         this.clock = clock;
     }
@@ -49,9 +49,10 @@ public class PurchaseReceiptService {
     public PurchaseOrder receive(Long orderId, ReceivePurchaseOrderRequest request) {
         PurchaseOrder order = purchaseOrderRepository.findByIdWithDetailsAndSupplier(orderId)
                 .orElseThrow(() -> new DomainException("Orden de compra no encontrada"));
-        Warehouse warehouse = requireWarehouse(request.warehouseId());
+        WarehouseRef warehouse = requireWarehouse(request.warehouseId());
         String receiptReason = buildReceiptReason(order.getId(), request);
 
+        Map<Long, ReceiptTrace> traces = ReceiptTrace.byDetail(request.lines());
         Map<Long, Integer> before = snapshotReceived(order);
         if (request.lines() == null || request.lines().isEmpty()) {
             order.receiveAllResidual();
@@ -63,6 +64,9 @@ public class PurchaseReceiptService {
             order.receive(quantities);
         }
 
+        LocalDate receivedOn = request.operationDate() != null
+                ? request.operationDate()
+                : LocalDate.now(clock.withZone(ZoneId.systemDefault()));
         List<GoodsReceived.Line> eventLines = new ArrayList<>();
         for (PurchaseOrderDetail detail : order.getDetails()) {
             int previous = before.getOrDefault(detail.getId(), 0);
@@ -71,17 +75,23 @@ public class PurchaseReceiptService {
             if (delta <= 0) {
                 continue;
             }
-            String lotNumber = "OC-" + order.getId() + "-" + detail.getProduct().getId();
-            stockService.receive(
+            detail.recordReceiptDate(receivedOn);
+            ReceiptTrace trace = traces.getOrDefault(detail.getId(), ReceiptTrace.NONE);
+            if (trace.expirationDate() != null && trace.expirationDate().isBefore(receivedOn)) {
+                throw new DomainException("El vencimiento de " + detail.getProduct().getName()
+                        + " es anterior a la fecha de recepción");
+            }
+            String lotNumber = stockPort.receive(new PurchaseStockPort.StockReceipt(
+                    order.getId(),
                     detail.getProduct().getId(),
-                    warehouse.getId(),
-                    lotNumber,
+                    warehouse.id(),
+                    request.internalLocationId(),
+                    trace.lotNumber(),
+                    trace.expirationDate(),
+                    trace.serialNumbers(),
                     delta,
                     detail.getUnitCost(),
-                    order.getId(),
-                    REFERENCE_SERVICE,
-                    receiptReason + " línea " + detail.getId()
-            );
+                    receiptReason + " línea " + detail.getId()));
             eventLines.add(new GoodsReceived.Line(
                     detail.getProduct().getId(),
                     lotNumber,
@@ -93,7 +103,7 @@ public class PurchaseReceiptService {
         }
         goodsReceivedPort.publish(new GoodsReceived(
                 order.getId(),
-                warehouse.getId(),
+                warehouse.id(),
                 Instant.now(clock),
                 eventLines));
         return purchaseOrderRepository.save(order);
@@ -104,16 +114,16 @@ public class PurchaseReceiptService {
      */
     @Transactional
     public PurchaseOrder receive(Long orderId) {
-        Warehouse warehouse = warehouseRepository.findByIsMainTrue()
+        WarehouseRef warehouse = warehouses.mainWarehouse()
                 .orElseThrow(() -> new DomainException("No hay un almacén principal para recibir la mercadería"));
-        return receive(orderId, new ReceivePurchaseOrderRequest(warehouse.getId(), List.of(), null, null, null, null, null, null, null));
+        return receive(orderId, new ReceivePurchaseOrderRequest(warehouse.id(), List.of(), null, null, null, null, null, null, null));
     }
 
-    private Warehouse requireWarehouse(Long warehouseId) {
+    private WarehouseRef requireWarehouse(Long warehouseId) {
         if (warehouseId == null) {
             throw new DomainException("La recepción exige un almacén");
         }
-        return warehouseRepository.findById(warehouseId)
+        return warehouses.warehouse(warehouseId)
                 .orElseThrow(() -> new DomainException("El almacén no existe"));
     }
 

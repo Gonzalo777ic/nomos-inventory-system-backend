@@ -28,4 +28,19 @@ public interface InventoryItemRepository extends JpaRepository<InventoryItem, Lo
     /** Compatibilidad con código que aún no nombra ubicación/serie. */
     Optional<InventoryItem> findByProductIdAndWarehouseIdAndLotNumber(
             Long productId, Long warehouseId, String lotNumber);
+
+    List<InventoryItem> findByWarehouseId(Long warehouseId);
+
+    List<InventoryItem> findByProductIdAndLotNumber(Long productId, String lotNumber);
+
+    List<InventoryItem> findByProductIdAndSerialNumber(Long productId, String serialNumber);
+
+    boolean existsByInternalLocationIdAndQuantityNot(Long internalLocationId, Integer quantity);
+
+    @Query("""
+            SELECT i FROM InventoryItem i
+            WHERE i.expirationDate IS NOT NULL AND i.expirationDate <= :limit AND i.quantity > 0
+            ORDER BY i.expirationDate ASC, i.id ASC
+            """)
+    List<InventoryItem> findExpiringUntil(@Param("limit") java.time.LocalDate limit);
 }

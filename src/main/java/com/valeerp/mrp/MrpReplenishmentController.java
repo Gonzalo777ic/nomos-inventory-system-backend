@@ -1,5 +1,7 @@
 package com.valeerp.mrp;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.mrp.MrpReplenishmentDtos.PlanRequest;
 import com.valeerp.mrp.MrpReplenishmentDtos.PlanResponse;
 import jakarta.validation.Valid;
@@ -19,6 +21,7 @@ public class MrpReplenishmentController {
         this.replenishmentService = replenishmentService;
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_REPLENISHMENT_READ)
     @PostMapping("/plan")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_VENDOR', 'ROLE_AUDITOR', 'ROLE_INVENTORY_MANAGER')")
     public PlanResponse plan(@Valid @RequestBody PlanRequest request) {

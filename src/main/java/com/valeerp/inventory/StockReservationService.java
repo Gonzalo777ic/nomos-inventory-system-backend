@@ -123,10 +123,6 @@ public class StockReservationService {
             }
             return location.getId();
         }
-        return locationRepository
-                .findByWarehouseIdAndLocationTypeAndDefaultForTypeTrue(warehouseId, InternalLocationType.STOCK)
-                .map(InternalLocation::getId)
-                .orElseGet(() -> locationRepository.save(InternalLocation.defaultOf(warehouseId, InternalLocationType.STOCK))
-                        .getId());
+        return locationRepository.defaultLocationId(warehouseId, InternalLocationType.STOCK);
     }
 }

@@ -1,8 +1,10 @@
 package com.valeerp.procurement;
 
-import com.valeerp.inventory.service.model.Quotation;
-import com.valeerp.inventory.service.repository.PurchaseOrderRepository;
-import com.valeerp.inventory.service.repository.QuotationRepository;
+import com.valeerp.integration.ReplenishmentRulePort;
+import com.valeerp.procurement.model.Quotation;
+import com.valeerp.catalog.repository.ProductRepository;
+import com.valeerp.procurement.repository.PurchaseOrderRepository;
+import com.valeerp.procurement.repository.QuotationRepository;
 import com.valeerp.kernel.Actors;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -10,7 +12,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class PurchaseRequirementService {
@@ -20,14 +24,20 @@ public class PurchaseRequirementService {
     private final BusinessUnitService businessUnits;
     private final PurchaseOrderRepository purchaseOrders;
     private final QuotationRepository quotations;
+    private final ProductRepository products;
+    private final ReplenishmentRulePort replenishmentRules;
 
     public PurchaseRequirementService(
             PurchaseRequirementRepository requirements,
             PurchaseRequirementOrderLinkRepository links,
             BusinessUnitService businessUnits,
             PurchaseOrderRepository purchaseOrders,
-            QuotationRepository quotations
+            QuotationRepository quotations,
+            ProductRepository products,
+            ReplenishmentRulePort replenishmentRules
     ) {
+        this.products = products;
+        this.replenishmentRules = replenishmentRules;
         this.requirements = requirements;
         this.links = links;
         this.businessUnits = businessUnits;
@@ -67,14 +77,43 @@ public class PurchaseRequirementService {
         if (!unit.getLegalEntityId().equals(request.legalEntityId())) {
             throw new DomainException("La unidad de negocio no pertenece a la empresa");
         }
-        PurchaseRequirement saved = requirements.save(PurchaseRequirement.draft(
+        PurchaseRequirement requirement = PurchaseRequirement.draft(
                 request.legalEntityId(),
                 unit.getId(),
                 Actors.current(),
                 request.description(),
                 Instant.now()
-        ));
-        return summary(saved);
+        );
+        List<PurchaseRequirementCommands.Line> lines = request.lines() == null ? List.of() : request.lines();
+        requireConvertibleSuggestions(lines);
+        for (PurchaseRequirementCommands.Line line : lines) {
+            if (!products.existsById(line.productId())) {
+                throw new DomainException("Producto no encontrado: " + line.productId());
+            }
+            requirement.addLine(line.productId(), line.quantity(), line.reorderRuleId());
+        }
+        return summary(requirements.save(requirement));
+    }
+
+    private void requireConvertibleSuggestions(List<PurchaseRequirementCommands.Line> lines) {
+        List<PurchaseRequirementCommands.Line> sourced = lines.stream()
+                .filter(line -> line.reorderRuleId() != null)
+                .sorted(Comparator.comparing(PurchaseRequirementCommands.Line::reorderRuleId))
+                .toList();
+        if (sourced.isEmpty()) {
+            return;
+        }
+        for (PurchaseRequirementCommands.Line line : sourced) {
+            Long productId = replenishmentRules.lockProductOf(line.reorderRuleId())
+                    .orElseThrow(() -> new DomainException("La regla de reabastecimiento no existe"));
+            if (!Objects.equals(productId, line.productId())) {
+                throw new DomainException("El producto no corresponde a la regla de reabastecimiento");
+            }
+        }
+        List<Long> ruleIds = sourced.stream().map(PurchaseRequirementCommands.Line::reorderRuleId).toList();
+        requirements.findPendingConversions(ruleIds).stream().findFirst().ifPresent(pending -> {
+            throw new DomainException("La sugerencia ya fue convertida en el requerimiento #" + pending.requirementId());
+        });
     }
 
     @Transactional

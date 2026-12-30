@@ -1,5 +1,7 @@
 package com.valeerp.inventory.stock;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.inventory.StockDtos.LotResponse;
 import com.valeerp.inventory.StockDtos.SerialResponse;
 import com.valeerp.kernel.Actors;
@@ -36,7 +38,8 @@ public class StockLotController {
     @GetMapping("/lots")
     public List<LotResponse> lots(@RequestParam Long productId) {
         return lotRepository.findByProductIdOrderByLotNumberAsc(productId).stream()
-                .map(lot -> new LotResponse(lot.getId(), lot.getProductId(), lot.getLotNumber(), lot.getExpirationDate()))
+                .map(lot -> new LotResponse(lot.getId(), lot.getProductId(), lot.getLotNumber(), lot.getExpirationDate(),
+                lot.getCreatedAt(), lot.getCreatedBy(), lot.getUpdatedAt(), lot.getUpdatedBy()))
                 .toList();
     }
 
@@ -47,6 +50,7 @@ public class StockLotController {
                 .toList();
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_LOT_UNLINK)
     @DeleteMapping("/lots/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void retireLot(@PathVariable Long id) {
@@ -56,6 +60,7 @@ public class StockLotController {
         lotRepository.save(lot);
     }
 
+    @RequiresPermission(WritePermission.INVENTORY_LOT_UNLINK)
     @DeleteMapping("/serials/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void retireSerial(@PathVariable Long id) {

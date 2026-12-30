@@ -1,11 +1,11 @@
 package com.valeerp.procurement;
 
-import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.Money;
+import com.valeerp.procurement.TaxRateCatalogPort.TaxRateRef;
 import com.valeerp.procurement.VendorBillDtos.CreateVendorBillRequest;
 import com.valeerp.procurement.VendorBillDtos.LineRequest;
 import com.valeerp.procurement.VendorBillDtos.VendorBillLineResponse;
+import com.valeerp.procurement.VendorBillDtos.PayVendorBillRequest;
 import com.valeerp.procurement.VendorBillDtos.VendorBillResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,11 +17,24 @@ public class VendorBillService {
 
     private final VendorBillRepository vendorBillRepository;
     private final VendorBillAccountingPort accountingPort;
+    private final TaxRateCatalogPort taxRates;
+    private final PaymentMethodCatalogPort paymentMethods;
+    private final ProcurementProperties properties;
 
     public VendorBillService(VendorBillRepository vendorBillRepository,
-                             VendorBillAccountingPort accountingPort) {
+                             VendorBillAccountingPort accountingPort,
+                             TaxRateCatalogPort taxRates,
+                             PaymentMethodCatalogPort paymentMethods,
+                             ProcurementProperties properties) {
+        this.properties = properties;
+        this.paymentMethods = paymentMethods;
         this.vendorBillRepository = vendorBillRepository;
         this.accountingPort = accountingPort;
+        this.taxRates = taxRates;
+    }
+
+    public List<TaxRateRef> taxRates() {
+        return taxRates.listActive();
     }
 
     @Transactional(readOnly = true)
@@ -41,35 +54,50 @@ public class VendorBillService {
                 request.documentNumber(),
                 request.billDate(),
                 request.purchaseOrderId());
+        bill.scheduleDue(request.dueDate() == null ? bill.dueDateOr(properties.getDefaultCreditDays()) : request.dueDate());
         for (LineRequest line : request.lines()) {
             bill.addLine(line.productId(), line.description(), line.quantity(), line.unitPrice());
         }
-        Money tax = request.taxAmount() == null ? Money.zero(Currency.PEN) : request.taxAmount();
-        bill.applyTax(tax);
+        TaxRateRef tax = taxRates.require(request.taxRateId());
+        bill.applyTaxRate(tax.id(), tax.name(), tax.rate());
         return toResponse(vendorBillRepository.save(bill));
     }
 
     @Transactional
     public VendorBillResponse post(Long id) {
         VendorBill bill = require(id);
-        // Persistir primero para que el stub reciba id asignado.
         vendorBillRepository.save(bill);
         bill.post(accountingPort);
         return toResponse(vendorBillRepository.save(bill));
     }
 
     @Transactional
-    public VendorBillResponse markPaid(Long id) {
+    public VendorBillResponse markPaid(Long id, PayVendorBillRequest request) {
         VendorBill bill = require(id);
-        bill.markPaid();
+        if (request.paymentMethodId() != null) {
+            PaymentMethodCatalogPort.PaymentMethodRef method = paymentMethods.require(request.paymentMethodId());
+            if (method.requiresReference() && (request.reference() == null || request.reference().isBlank())) {
+                throw new DomainException("El método de pago exige referencia");
+            }
+        }
+        bill.markPaid(request.paymentMethodId(), request.reference());
+        accountingPort.recordPayment(bill);
         return toResponse(vendorBillRepository.save(bill));
     }
 
     @Transactional
     public VendorBillResponse cancel(Long id) {
         VendorBill bill = require(id);
+        boolean posted = bill.getStatus() == VendorBillStatus.CONTABILIZADA;
         bill.cancel();
+        if (posted) {
+            accountingPort.cancelEntry(bill);
+        }
         return toResponse(vendorBillRepository.save(bill));
+    }
+
+    public List<PaymentMethodCatalogPort.PaymentMethodRef> paymentMethods() {
+        return paymentMethods.listActive();
     }
 
     private VendorBill require(Long id) {
@@ -98,6 +126,12 @@ public class VendorBillService {
                 bill.getTaxAmount(),
                 bill.getTotalAmount(),
                 bill.getAccountingStubRef(),
-                lines);
+                lines,
+                bill.getTaxRateId(),
+                bill.getTaxRateName(),
+                bill.getTaxRate(),
+                bill.getPaymentMethodId(),
+                bill.getPaymentReference(),
+                bill.dueDateOr(properties.getDefaultCreditDays()));
     }
 }

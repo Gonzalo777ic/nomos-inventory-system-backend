@@ -1,7 +1,11 @@
 package com.valeerp.procurement;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+
+import java.util.List;
 
 public final class PurchaseRequirementCommands {
 
@@ -11,7 +15,15 @@ public final class PurchaseRequirementCommands {
     public record Create(
             @NotNull Long legalEntityId,
             @NotNull Long businessUnitId,
-            @NotBlank String description
+            @NotBlank String description,
+            @Valid List<Line> lines
+    ) {
+    }
+
+    public record Line(
+            @NotNull Long productId,
+            @NotNull @Positive Integer quantity,
+            Long reorderRuleId
     ) {
     }
 

@@ -23,4 +23,7 @@ public interface ManufacturingOrderRepository extends JpaRepository<Manufacturin
             WHERE o.id = :id
             """)
     Optional<ManufacturingOrder> findByIdWithLines(@Param("id") Long id);
+
+    @Query("SELECT COUNT(e) FROM MoMaterialEntry e WHERE e.kind = :kind")
+    long countMaterialEntries(@Param("kind") MoMaterialEntryKind kind);
 }

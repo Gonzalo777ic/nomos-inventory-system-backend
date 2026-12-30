@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 
 /**
  * Maestro de número de serie. La cantidad del quant asociado es 0 o 1 y solo cambia vía movimiento.
@@ -22,6 +23,10 @@ public class StockSerial extends SoftDeletable {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Version
+    @Column(name = "version", nullable = false, columnDefinition = "bigint default 0 not null")
+    private long version;
 
     @Column(name = "product_id", nullable = false)
     private Long productId;
@@ -53,6 +58,10 @@ public class StockSerial extends SoftDeletable {
 
     public void assignLot(Long lotId) {
         this.lotId = lotId;
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public Long getId() {

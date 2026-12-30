@@ -12,4 +12,6 @@ public interface StockLotRepository extends JpaRepository<StockLot, Long> {
     List<StockLot> findByProductIdOrderByLotNumberAsc(Long productId);
 
     boolean existsByProductIdAndLotNumber(Long productId, String lotNumber);
+
+    List<StockLot> findTop50ByLotNumberContainingOrderByLotNumberAsc(String fragment);
 }

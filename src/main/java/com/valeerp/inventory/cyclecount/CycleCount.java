@@ -1,5 +1,6 @@
 package com.valeerp.inventory.cyclecount;
 
+import com.valeerp.kernel.company.CompanyScopedEntity;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -25,14 +26,11 @@ import java.util.Objects;
  */
 @Entity
 @Table(name = "cycle_counts")
-public class CycleCount {
+public class CycleCount extends CompanyScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @Column(name = "company_id", nullable = false)
-    private Long companyId;
 
     @Column(nullable = false, length = 40)
     private String code;
@@ -81,7 +79,7 @@ public class CycleCount {
             throw new DomainException("warehouseId es obligatorio");
         }
         CycleCount count = new CycleCount();
-        count.companyId = companyId;
+        count.assignCompany(companyId);
         count.code = code.trim().toUpperCase();
         count.warehouseId = warehouseId;
         count.status = CycleCountStatus.DRAFT;
@@ -93,6 +91,9 @@ public class CycleCount {
 
     public CycleCountLine addLine(Long productId, Long inventoryItemId, int systemQuantity) {
         assertEditable();
+        if (lines.stream().anyMatch(existing -> Objects.equals(existing.getInventoryItemId(), inventoryItemId))) {
+            throw new DomainException("El quant ya está incluido en el conteo");
+        }
         CycleCountLine line = CycleCountLine.open(this, productId, inventoryItemId, systemQuantity);
         lines.add(line);
         return line;
@@ -139,10 +140,6 @@ public class CycleCount {
 
     public Long getId() {
         return id;
-    }
-
-    public Long getCompanyId() {
-        return companyId;
     }
 
     public String getCode() {

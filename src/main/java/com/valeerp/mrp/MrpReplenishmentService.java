@@ -1,8 +1,8 @@
 package com.valeerp.mrp;
 
-import com.valeerp.inventory.service.model.Product;
-import com.valeerp.inventory.service.repository.InventoryItemRepository;
-import com.valeerp.inventory.service.repository.ProductRepository;
+import com.valeerp.catalog.model.Product;
+import com.valeerp.integration.InventoryLookupPort;
+import com.valeerp.catalog.repository.ProductRepository;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.mrp.BomDtos.ExplosionLineResponse;
 import com.valeerp.mrp.BomDtos.ExplosionResponse;
@@ -28,16 +28,16 @@ public class MrpReplenishmentService {
     private final BomService bomService;
     private final BomRepository bomRepository;
     private final ProductRepository productRepository;
-    private final InventoryItemRepository inventoryItemRepository;
+    private final InventoryLookupPort inventory;
 
     public MrpReplenishmentService(BomService bomService,
                                   BomRepository bomRepository,
                                   ProductRepository productRepository,
-                                  InventoryItemRepository inventoryItemRepository) {
+                                  InventoryLookupPort inventory) {
         this.bomService = bomService;
         this.bomRepository = bomRepository;
         this.productRepository = productRepository;
-        this.inventoryItemRepository = inventoryItemRepository;
+        this.inventory = inventory;
     }
 
     @Transactional(readOnly = true)
@@ -76,7 +76,7 @@ public class MrpReplenishmentService {
         for (Map.Entry<Long, Integer> entry : componentTotals.entrySet()) {
             Product component = productRepository.findById(entry.getKey())
                     .orElseThrow(() -> new DomainException("Componente no encontrado: " + entry.getKey()));
-            Integer onHand = inventoryItemRepository.calculateTotalStockByProductId(component.getId());
+            Integer onHand = inventory.onHand(component.getId());
             int stock = onHand == null ? 0 : onHand;
             int required = entry.getValue();
             int shortage = Math.max(0, required - stock);

@@ -1,5 +1,6 @@
 package com.valeerp.procurement;
 
+import com.valeerp.procurement.model.StreetType;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;

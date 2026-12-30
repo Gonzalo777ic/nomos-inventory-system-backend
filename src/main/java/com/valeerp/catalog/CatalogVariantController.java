@@ -1,5 +1,7 @@
 package com.valeerp.catalog;
 
+import com.valeerp.kernel.security.RequiresPermission;
+import com.valeerp.kernel.security.WritePermission;
 import com.valeerp.catalog.CatalogProductDtos.CreateVariantRequest;
 import com.valeerp.catalog.CatalogProductDtos.UpdateVariantRequest;
 import com.valeerp.catalog.CatalogProductDtos.VariantResponse;
@@ -40,6 +42,7 @@ public class CatalogVariantController {
         return catalogProductService.getVariant(id);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRODUCT_VARIANT_CREATE)
     @PostMapping("/products/{productId}/variants")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -48,6 +51,7 @@ public class CatalogVariantController {
         return catalogProductService.createVariant(productId, request);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRODUCT_VARIANT_WRITE)
     @PutMapping("/products/{productId}/variants/{variantId}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public VariantResponse update(@PathVariable Long productId,
@@ -56,6 +60,7 @@ public class CatalogVariantController {
         return catalogProductService.updateVariant(productId, variantId, request);
     }
 
+    @RequiresPermission(WritePermission.CATALOG_PRODUCT_VARIANT_UNLINK)
     @DeleteMapping("/products/{productId}/variants/{variantId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")

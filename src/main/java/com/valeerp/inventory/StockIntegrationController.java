@@ -4,6 +4,7 @@ import com.valeerp.inventory.service.model.MovementType;
 import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
+import com.valeerp.kernel.company.CompanyContext;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,33 +18,28 @@ import java.util.List;
 public class StockIntegrationController {
 
     private final StockService stockService;
+    private final StockIntegrationService integrationService;
 
-    public StockIntegrationController(StockService stockService) {
+    public StockIntegrationController(StockService stockService, StockIntegrationService integrationService) {
         this.stockService = stockService;
+        this.integrationService = integrationService;
     }
 
     @PostMapping("/issue")
     public void issue(@RequestBody StockCommand command) {
-        OperationType type = resolveOperation(command.type());
-        for (StockLine line : command.lines()) {
-            requireNamedLot(line);
-            stockService.issueNamedLot(
-                    line.productId(),
-                    line.warehouseId(),
-                    line.locationId(),
-                    line.lotNumber(),
-                    line.serialNumber(),
-                    line.quantity(),
-                    type,
-                    command.reason(),
-                    command.referenceId(),
-                    command.referenceService()
-            );
-        }
+        scope(command);
+        integrationService.issue(command, resolveOperation(command.type()));
+    }
+
+    @PostMapping("/restock")
+    public void restock(@RequestBody StockCommand command) {
+        scope(command);
+        integrationService.restock(command);
     }
 
     @PostMapping("/receive")
     public void receive(@RequestBody StockCommand command) {
+        scope(command);
         OperationType type = command.type() == null || command.type().isBlank()
                 ? OperationType.RECEIPT
                 : resolveOperation(command.type());
@@ -70,7 +66,14 @@ public class StockIntegrationController {
 
     @PostMapping("/reverse")
     public void reverse(@RequestBody StockCommand command) {
+        scope(command);
         stockService.reverseReference(command.referenceId(), command.referenceService(), command.reason());
+    }
+
+    private static void scope(StockCommand command) {
+        if (command.companyId() != null) {
+            CompanyContext.bind(command.companyId());
+        }
     }
 
     private static void requireNamedLot(StockLine line) {
@@ -91,6 +94,6 @@ public class StockIntegrationController {
     }
 
     public record StockCommand(Long referenceId, String referenceService, String reason, String type,
-                               List<StockLine> lines) {
+                               List<StockLine> lines, Long sourceReferenceId, Long companyId) {
     }
 }
